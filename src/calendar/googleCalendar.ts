@@ -33,6 +33,10 @@ export class GoogleCalendarClient {
       scope: [
         'https://www.googleapis.com/auth/calendar.events.readonly',
         'https://www.googleapis.com/auth/calendar.readonly',
+        // Upload exported recordings to Google Drive (files the app creates).
+        'https://www.googleapis.com/auth/drive.file',
+        // Create follow-up email drafts for human review.
+        'https://www.googleapis.com/auth/gmail.compose',
       ],
     });
   }

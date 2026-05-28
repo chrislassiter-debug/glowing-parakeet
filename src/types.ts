@@ -49,6 +49,7 @@ export interface FollowupEmail {
   persona?: string;
   subject: string;
   body: string;
+  draftRef?: string; // Gmail draft id, once created for review
 }
 
 export interface FollowupEmails {

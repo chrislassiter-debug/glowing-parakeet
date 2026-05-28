@@ -100,6 +100,16 @@ export const config = {
       // Optional record to relate the logged activity to (Account/Opportunity Id).
       defaultWhatId: str('SALESFORCE_DEFAULT_WHAT_ID'),
     },
+    hubspot: {
+      accessToken: str('HUBSPOT_ACCESS_TOKEN'),
+    },
+  },
+
+  followup: {
+    // Create Gmail drafts (in the synced account) for the generated emails so a
+    // human can review and send them. Requires the Google OAuth refresh token to
+    // include the gmail.compose scope.
+    gmailDrafts: bool('FOLLOWUP_GMAIL_DRAFTS', false),
   },
 
   insights: {

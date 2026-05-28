@@ -5,6 +5,7 @@ import { recallClient } from '../recall/recallClient';
 import { summarizeMeeting, transcriptToText } from '../notetaker/summarizer';
 import { extractInsights } from './insights';
 import { draftFollowupEmails } from './followupEmails';
+import { createGmailDrafts } from './gmailDrafts';
 import { exportRecording } from './storage';
 import { syncToCrm } from './crm';
 import { coachDeal } from './dealCoach';
@@ -68,13 +69,15 @@ export async function runPostCallPipeline(meetingId: string): Promise<void> {
   if (config.features.goose) {
     try {
       const m = meetingStore.get(meetingId)!;
-      const followupEmails = await draftFollowupEmails({
+      let followupEmails = await draftFollowupEmails({
         transcript,
         meetingTitle: m.title,
         attendees: m.attendees,
         notes: m.notes,
         insights: m.insights,
       });
+      // Optionally land them as Gmail drafts for human review (never auto-sent).
+      followupEmails = await createGmailDrafts(followupEmails, m.attendees);
       meetingStore.update(meetingId, { followupEmails });
     } catch (err) {
       log.error('follow-up email drafting failed', err);

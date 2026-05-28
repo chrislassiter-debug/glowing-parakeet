@@ -94,6 +94,81 @@ class SalesforceConnector implements CrmConnector {
   }
 }
 
+/**
+ * HubSpot connector. Logs the meeting as a Note (an engagement) and associates
+ * it with any attendee contacts found by email. Recording links, notes, and
+ * insights go in the note body.
+ */
+class HubSpotConnector implements CrmConnector {
+  readonly provider = 'hubspot';
+  private readonly base = 'https://api.hubapi.com';
+
+  async sync(payload: CrmPayload): Promise<CrmSyncResult> {
+    const token = config.crm.hubspot.accessToken;
+    if (!token) throw new Error('HUBSPOT_ACCESS_TOKEN is required');
+    const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+    const note = (await this.post('/crm/v3/objects/notes', auth, {
+      properties: {
+        hs_timestamp: String(new Date(payload.startTime).getTime()),
+        hs_note_body: htmlBody(payload),
+      },
+    })) as { id?: string };
+    const noteId = note.id;
+
+    // Best-effort association to attendee contacts (skip any we can't resolve).
+    if (noteId) {
+      for (const attendee of payload.attendees) {
+        const contactId = await this.findContactId(attendee.email, auth).catch(() => null);
+        if (contactId) await this.associate(noteId, contactId, auth).catch(() => undefined);
+      }
+    }
+
+    return {
+      provider: this.provider,
+      reference: noteId ? `${this.base}/crm/v3/objects/notes/${noteId}` : this.base,
+      syncedAt: new Date().toISOString(),
+    };
+  }
+
+  private async findContactId(email: string, auth: Record<string, string>): Promise<string | null> {
+    if (!email) return null;
+    const res = (await this.post('/crm/v3/objects/contacts/search', auth, {
+      filterGroups: [{ filters: [{ propertyName: 'email', operator: 'EQ', value: email }] }],
+      properties: ['email'],
+      limit: 1,
+    })) as { results?: { id: string }[] };
+    return res.results?.[0]?.id ?? null;
+  }
+
+  private async associate(noteId: string, contactId: string, auth: Record<string, string>): Promise<void> {
+    // v4 default association between a note and a contact.
+    await this.put(`/crm/v4/objects/notes/${noteId}/associations/default/contacts/${contactId}`, auth);
+  }
+
+  private async post(path: string, auth: Record<string, string>, body: unknown): Promise<unknown> {
+    const res = await fetch(`${this.base}${path}`, { method: 'POST', headers: auth, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`HubSpot ${path} failed: ${res.status} ${await res.text()}`);
+    return res.json();
+  }
+
+  private async put(path: string, auth: Record<string, string>): Promise<void> {
+    const res = await fetch(`${this.base}${path}`, { method: 'PUT', headers: auth });
+    if (!res.ok) throw new Error(`HubSpot ${path} failed: ${res.status}`);
+  }
+}
+
+function htmlBody(p: CrmPayload): string {
+  return buildDescription(p)
+    .split('\n')
+    .map((l) => escapeHtml(l))
+    .join('<br>');
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] ?? c);
+}
+
 function buildDescription(p: CrmPayload): string {
   const lines: string[] = [];
   if (p.summary) lines.push(p.summary, '');
@@ -118,10 +193,7 @@ function getConnector(): CrmConnector | null {
     case 'salesforce':
       return new SalesforceConnector();
     case 'hubspot':
-      // First-class HubSpot connector lands here; until then route through the
-      // webhook connector (set CRM_PROVIDER=webhook).
-      log.warn('HubSpot connector not yet implemented; configure CRM_PROVIDER=webhook');
-      return null;
+      return new HubSpotConnector();
     default:
       return null;
   }
