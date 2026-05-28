@@ -57,6 +57,23 @@ export interface FollowupEmails {
   generatedAt: string;
 }
 
+/** A line of discovery: a pain/gap area with deeper follow-up questions. */
+export interface DiscoveryThread {
+  topic: string;
+  whyItMatters: string; // value framing for pursuing this
+  secondLevelQuestions: string[]; // dig into the pain
+  thirdLevelQuestions: string[]; // quantify impact / reach the business case
+}
+
+export interface DealCoaching {
+  informationGaps: string[]; // what we still need to learn
+  discoveryThreads: DiscoveryThread[];
+  recommendation: 'advance' | 'needs_discovery' | 'disqualify';
+  rationale: string;
+  nextBestActions: string[];
+  generatedAt: string;
+}
+
 export interface RecordingExport {
   destination: string;
   location: string;
@@ -94,6 +111,7 @@ export interface TrackedMeeting {
   notes?: MeetingNotes;
   insights?: CallInsights;
   followupEmails?: FollowupEmails;
+  coaching?: DealCoaching;
 
   recordingUrl?: string; // Recall download URL (time-limited)
   recordingExports?: RecordingExport[];

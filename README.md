@@ -21,12 +21,19 @@ Goose keeps answering live, but nothing is stored.
 4. **Recording toggle** — turn stored recording on/off at any time. Off =
    "live-only": bot stays, Goose works, nothing persisted.
 5. **Post-call pipeline** (runs when the call ends):
-   - Export the recording to file storage (local / Google Drive).
+   - Export the recording to file storage: local, Google Drive, Amazon S3,
+     Dropbox, or SharePoint/OneDrive (downloaded once, fanned out to each).
    - Generate AI notes (summary, action items, topics).
    - Scrub the transcript for deal insights (sentiment, objections, competitors,
      risks, buying signals, next steps).
-   - Draft follow-up emails: one group recap + persona-tailored individual emails.
-   - Attach everything to the CRM.
+   - Draft follow-up emails: one group recap + persona-tailored individual
+     emails. Tone is deliberately human and value-driven; drafts are stored for
+     human review (not auto-sent).
+   - **Deal coaching**: surface information gaps and layered 2nd/3rd-level
+     discovery questions to uncover more pain, with a recommendation to advance,
+     keep discovering, or disqualify fast.
+   - Attach everything (recording links + notes + insights) to the CRM
+     (Salesforce native, or any CRM via the generic webhook connector).
 
 ## Architecture
 
@@ -38,11 +45,12 @@ Recall webhooks ──► recallWebhooks ───────┤
                                     meetingStore ──► Goose live chat (WebSocket)
                                           │
                        call ends ──► postCall pipeline
-                                          ├─ recordingDestinations (Drive / file)
+                                          ├─ storage (Drive/S3/Dropbox/SharePoint/local)
                                           ├─ notetaker (notes)
                                           ├─ insights (deal intelligence)
                                           ├─ followupEmails (group + per-persona)
-                                          └─ crm (attach to CRM)
+                                          ├─ dealCoach (gaps + layered questions)
+                                          └─ crm (Salesforce / webhook)
 ```
 
 Key source files:
@@ -54,7 +62,9 @@ Key source files:
 | Recall.ai client | `src/recall/recallClient.ts` |
 | Bot orchestration + recording toggle | `src/bot/botManager.ts` |
 | Goose live chat | `src/goose/*`, `src/server/ws.ts` |
-| Post-call pipeline | `src/integrations/*`, `src/notetaker/*` |
+| Post-call pipeline | `src/integrations/postCall.ts` |
+| Recording storage connectors | `src/integrations/storage/*` |
+| Insights / coaching / emails / CRM | `src/integrations/{insights,dealCoach,followupEmails,crm}.ts` |
 | HTTP API + webhooks | `src/server/app.ts`, `src/webhooks/recallWebhooks.ts` |
 
 ## Setup
@@ -81,9 +91,14 @@ All three degrade gracefully: missing a key disables only that feature.
 
 ### Optional
 
-- `RECORDING_DESTINATIONS=local,gdrive` + `GOOGLE_DRIVE_FOLDER_ID`
-- `CRM_PROVIDER=webhook` + `CRM_WEBHOOK_URL` (HubSpot/Salesforce route through
-  the webhook connector until first-class connectors land).
+- **Recording storage** — `RECORDING_DESTINATIONS=local,gdrive,s3,dropbox,sharepoint`
+  (set whichever you use). Each has its own config block in `.env.example`
+  (S3 bucket, Dropbox token, Microsoft Graph app creds, etc.). A selected
+  destination that isn't fully configured is skipped with a warning.
+- **CRM** — `CRM_PROVIDER=salesforce` (+ `SALESFORCE_INSTANCE_URL`,
+  `SALESFORCE_ACCESS_TOKEN`), or `CRM_PROVIDER=webhook` (+ `CRM_WEBHOOK_URL`)
+  for any other CRM via Zapier/Make/custom. HubSpot native connector is stubbed
+  behind the webhook connector.
 
 See `.env.example` for the full list.
 
@@ -106,5 +121,8 @@ See `.env.example` for the full list.
   production persistence.
 - Recall webhook verification is a simple shared-secret gate; verify Recall's
   Svix signatures in production.
-- HubSpot/Salesforce native connectors are stubbed behind the generic webhook
-  connector interface (`src/integrations/crm.ts`).
+- Salesforce logs the meeting as a `Task`; relate it to an Account/Opportunity
+  with `SALESFORCE_DEFAULT_WHAT_ID`. A native HubSpot connector is still stubbed
+  behind the generic webhook connector (`src/integrations/crm.ts`).
+- Follow-up emails and deal-coaching output are stored on the meeting record
+  (`GET /api/meetings/:id`) for human review; emails are not auto-sent.

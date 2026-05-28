@@ -65,10 +65,27 @@ export const config = {
   },
 
   storage: {
-    // Where finished recordings get exported. Any of: local, gdrive.
+    // Where finished recordings get exported. Any of: local, gdrive, s3,
+    // dropbox, sharepoint.
     destinations: list('RECORDING_DESTINATIONS'),
     localDir: str('RECORDING_LOCAL_DIR', './recordings'),
     driveFolderId: str('GOOGLE_DRIVE_FOLDER_ID'),
+    s3: {
+      bucket: str('S3_BUCKET'),
+      region: str('S3_REGION', str('AWS_REGION', 'us-east-1')),
+      prefix: str('S3_PREFIX', 'recordings/'),
+    },
+    dropbox: {
+      accessToken: str('DROPBOX_ACCESS_TOKEN'),
+      folder: str('DROPBOX_FOLDER', '/recordings'),
+    },
+    sharepoint: {
+      tenantId: str('MS_TENANT_ID'),
+      clientId: str('MS_CLIENT_ID'),
+      clientSecret: str('MS_CLIENT_SECRET'),
+      driveId: str('MS_DRIVE_ID'),
+      folder: str('MS_UPLOAD_FOLDER', 'Recordings'),
+    },
   },
 
   crm: {
@@ -76,6 +93,13 @@ export const config = {
     provider: str('CRM_PROVIDER', 'none').toLowerCase(),
     webhookUrl: str('CRM_WEBHOOK_URL'),
     apiToken: str('CRM_API_TOKEN'),
+    salesforce: {
+      instanceUrl: str('SALESFORCE_INSTANCE_URL'),
+      accessToken: str('SALESFORCE_ACCESS_TOKEN'),
+      apiVersion: str('SALESFORCE_API_VERSION', 'v60.0'),
+      // Optional record to relate the logged activity to (Account/Opportunity Id).
+      defaultWhatId: str('SALESFORCE_DEFAULT_WHAT_ID'),
+    },
   },
 
   insights: {

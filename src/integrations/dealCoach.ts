@@ -1,0 +1,69 @@
+import { completeJSON } from '../goose/llm';
+import type { CallInsights, DealCoaching, MeetingNotes } from '../types';
+
+const SYSTEM = `You are an elite B2B sales coach trained in MEDDICC and
+SPIN-style discovery. Review what was (and was NOT) covered in the meeting and
+prepare the rep to either advance the deal to closed-won or disqualify quickly.
+
+Your job:
+1. List the information gaps — what we still don't know to qualify/advance
+   (e.g. metrics, economic buyer, decision criteria/process, compelling event,
+   budget, competition).
+2. For each major pain or gap, give layered follow-up questions:
+   - second-level questions that dig into the pain itself, and
+   - third-level questions that quantify business impact and build the case for
+     change (cost of inaction, who else is affected, what happens if unsolved).
+3. Recommend: "advance", "needs_discovery", or "disqualify", with a short
+   rationale, plus concrete next best actions.
+
+Be grounded strictly in the transcript. Prefer a fast, honest disqualification
+over a stalled deal. Respond with ONLY valid JSON, no markdown.`;
+
+type RawCoaching = Omit<DealCoaching, 'generatedAt'>;
+
+/** Produce post-call discovery-gap analysis with layered follow-up questions. */
+export async function coachDeal(args: {
+  transcript: string;
+  meetingTitle: string;
+  notes?: MeetingNotes;
+  insights?: CallInsights;
+}): Promise<DealCoaching> {
+  const raw = await completeJSON<RawCoaching>({
+    system: SYSTEM,
+    maxTokens: 3072,
+    user: `Meeting: ${args.meetingTitle}
+
+Notes: ${args.notes ? JSON.stringify(args.notes) : '(none)'}
+Insights: ${args.insights ? JSON.stringify(args.insights) : '(none)'}
+
+Transcript:
+"""
+${args.transcript}
+"""
+
+Return JSON with this exact shape:
+{
+  "informationGaps": string[],
+  "discoveryThreads": [
+    {
+      "topic": string,
+      "whyItMatters": string,
+      "secondLevelQuestions": string[],
+      "thirdLevelQuestions": string[]
+    }
+  ],
+  "recommendation": "advance" | "needs_discovery" | "disqualify",
+  "rationale": string,
+  "nextBestActions": string[]
+}`,
+  });
+
+  return {
+    informationGaps: raw.informationGaps ?? [],
+    discoveryThreads: raw.discoveryThreads ?? [],
+    recommendation: raw.recommendation ?? 'needs_discovery',
+    rationale: raw.rationale ?? '',
+    nextBestActions: raw.nextBestActions ?? [],
+    generatedAt: new Date().toISOString(),
+  };
+}

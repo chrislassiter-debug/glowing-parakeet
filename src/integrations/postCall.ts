@@ -5,8 +5,9 @@ import { recallClient } from '../recall/recallClient';
 import { summarizeMeeting, transcriptToText } from '../notetaker/summarizer';
 import { extractInsights } from './insights';
 import { draftFollowupEmails } from './followupEmails';
-import { exportRecording } from './recordingDestinations';
+import { exportRecording } from './storage';
 import { syncToCrm } from './crm';
+import { coachDeal } from './dealCoach';
 
 const log = createLogger('post-call');
 
@@ -80,7 +81,23 @@ export async function runPostCallPipeline(meetingId: string): Promise<void> {
     }
   }
 
-  // 5. CRM attachment.
+  // 5. Deal coaching: discovery gaps + layered follow-up questions.
+  if (config.features.goose) {
+    try {
+      const m = meetingStore.get(meetingId)!;
+      const coaching = await coachDeal({
+        transcript,
+        meetingTitle: m.title,
+        notes: m.notes,
+        insights: m.insights,
+      });
+      meetingStore.update(meetingId, { coaching });
+    } catch (err) {
+      log.error('deal coaching failed', err);
+    }
+  }
+
+  // 6. CRM attachment.
   if (config.crm.provider !== 'none') {
     try {
       const crmSync = await syncToCrm(meetingStore.get(meetingId)!);

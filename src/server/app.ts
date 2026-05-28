@@ -148,6 +148,8 @@ function publicMeeting(m: ReturnType<typeof meetingStore.get>) {
     hasNotes: Boolean(m.notes),
     hasInsights: Boolean(m.insights),
     hasFollowupEmails: Boolean(m.followupEmails),
+    hasCoaching: Boolean(m.coaching),
+    recordingExports: m.recordingExports ?? [],
     transcriptSegments: m.transcript.length,
   };
 }
