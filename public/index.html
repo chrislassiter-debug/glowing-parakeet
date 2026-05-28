@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Goose Live Chat</title>
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body { font-family: system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 280px 1fr 1fr; height: 100vh; }
+      header { grid-column: 1 / -1; padding: 12px 16px; border-bottom: 1px solid #8884; display: flex; align-items: center; gap: 12px; }
+      h1 { font-size: 16px; margin: 0; }
+      .col { padding: 12px; overflow-y: auto; border-right: 1px solid #8884; }
+      .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; opacity: .6; }
+      .meeting { padding: 8px; border: 1px solid #8884; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+      .meeting.active { border-color: #4a90d9; background: #4a90d922; }
+      .badge { font-size: 11px; padding: 2px 6px; border-radius: 10px; background: #8882; }
+      .badge.live { background: #e2683322; color: #e26833; }
+      .badge.rec { background: #d04a4a22; color: #d04a4a; }
+      .seg { margin-bottom: 8px; font-size: 14px; }
+      .seg .who { font-weight: 600; }
+      .seg.partial { opacity: .5; font-style: italic; }
+      .msg { margin-bottom: 12px; padding: 8px 10px; border-radius: 8px; font-size: 14px; white-space: pre-wrap; }
+      .msg.user { background: #4a90d922; }
+      .msg.goose { background: #8882; }
+      form { display: flex; gap: 8px; margin-top: 8px; }
+      input[type=text] { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #8886; background: transparent; color: inherit; }
+      button { padding: 8px 12px; border-radius: 6px; border: 1px solid #8886; background: #4a90d9; color: #fff; cursor: pointer; }
+      button.secondary { background: transparent; color: inherit; }
+      label.toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+      .hint { font-size: 12px; opacity: .6; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>🪿 Goose Live Chat</h1>
+      <span id="conn" class="badge">disconnected</span>
+      <label class="toggle">
+        <input type="checkbox" id="recToggle" />
+        <span id="recLabel">Recording</span>
+      </label>
+      <span class="hint">Turn recording off to keep Goose live without storing anything.</span>
+    </header>
+
+    <div class="col">
+      <h2>Meetings</h2>
+      <div id="meetings"></div>
+      <button class="secondary" id="refresh">Refresh</button>
+      <hr />
+      <h2>Demo</h2>
+      <button class="secondary" id="newMeeting">New test meeting</button>
+      <p class="hint">Creates an in-call meeting you can drive without Recall.ai.</p>
+    </div>
+
+    <div class="col">
+      <h2>Live transcript</h2>
+      <div id="transcript"></div>
+      <form id="simForm">
+        <input type="text" id="simText" placeholder="Simulate someone speaking…" />
+        <button type="submit" class="secondary">Say</button>
+      </form>
+    </div>
+
+    <div class="col">
+      <h2>Ask Goose</h2>
+      <div id="chat"></div>
+      <form id="askForm">
+        <input type="text" id="askText" placeholder="Ask Goose about the call…" />
+        <button type="submit">Ask</button>
+      </form>
+    </div>
+
+    <script>
+      let activeId = null;
+      let ws = null;
+      let gooseEl = null;
+
+      const $ = (id) => document.getElementById(id);
+      const el = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
+
+      async function loadMeetings() {
+        const res = await fetch('/api/meetings');
+        const list = await res.json();
+        const box = $('meetings');
+        box.innerHTML = '';
+        for (const m of list) {
+          const d = el('meeting' + (m.id === activeId ? ' active' : ''),
+            `<div><strong>${escapeHtml(m.title)}</strong></div>
+             <div><span class="badge">${m.status}</span>
+             ${m.recordingEnabled ? '<span class="badge rec">REC</span>' : '<span class="badge live">LIVE</span>'}</div>`);
+          d.onclick = () => selectMeeting(m.id);
+          box.appendChild(d);
+        }
+      }
+
+      function selectMeeting(id) {
+        activeId = id;
+        $('transcript').innerHTML = '';
+        $('chat').innerHTML = '';
+        loadMeetings();
+        connect(id);
+      }
+
+      function connect(id) {
+        if (ws) ws.close();
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        ws = new WebSocket(`${proto}://${location.host}/ws?meetingId=${id}`);
+        ws.onopen = () => setConn('connected');
+        ws.onclose = () => setConn('disconnected');
+        ws.onmessage = (ev) => handle(JSON.parse(ev.data));
+      }
+
+      function setConn(state) { const c = $('conn'); c.textContent = state; c.className = 'badge' + (state === 'connected' ? ' live' : ''); }
+
+      function handle(msg) {
+        if (msg.type === 'connected') { $('recToggle').checked = msg.meeting.recordingEnabled; updateRecLabel(); }
+        else if (msg.type === 'transcript') addSegment(msg.segment);
+        else if (msg.type === 'status') { $('recToggle').checked = msg.recordingEnabled; updateRecLabel(); }
+        else if (msg.type === 'goose:start') { gooseEl = el('msg goose', ''); $('chat').appendChild(gooseEl); }
+        else if (msg.type === 'goose:delta' && gooseEl) { gooseEl.textContent += msg.text; scroll('chat'); }
+        else if (msg.type === 'goose:done') gooseEl = null;
+        else if (msg.type === 'error') addChat('goose', '⚠️ ' + msg.message);
+      }
+
+      function addSegment(seg) {
+        const d = el('seg' + (seg.isFinal ? '' : ' partial'),
+          `<span class="who">${escapeHtml(seg.speaker)}:</span> ${escapeHtml(seg.text)}`);
+        $('transcript').appendChild(d); scroll('transcript');
+      }
+      function addChat(role, text) { const d = el('msg ' + role, ''); d.textContent = text; $('chat').appendChild(d); scroll('chat'); }
+      function scroll(id) { const e = $(id); e.scrollTop = e.scrollHeight; }
+      function escapeHtml(s) { return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+      function updateRecLabel() { $('recLabel').textContent = $('recToggle').checked ? 'Recording ON' : 'Recording OFF (Goose live)'; }
+
+      $('recToggle').onchange = async () => {
+        if (!activeId) return;
+        await fetch(`/api/meetings/${activeId}/recording`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: $('recToggle').checked }),
+        });
+        updateRecLabel();
+      };
+
+      $('askForm').onsubmit = (e) => {
+        e.preventDefault();
+        const q = $('askText').value.trim();
+        if (!q || !ws) return;
+        addChat('user', q);
+        ws.send(JSON.stringify({ type: 'ask', question: q }));
+        $('askText').value = '';
+      };
+
+      $('simForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const text = $('simText').value.trim();
+        if (!text || !activeId) return;
+        await fetch(`/api/meetings/${activeId}/simulate-transcript`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ speaker: 'You', text }),
+        });
+        $('simText').value = '';
+      };
+
+      $('newMeeting').onclick = async () => {
+        const res = await fetch('/api/meetings', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'Test meeting ' + new Date().toLocaleTimeString() }),
+        });
+        const m = await res.json();
+        await loadMeetings();
+        selectMeeting(m.id);
+      };
+
+      $('refresh').onclick = loadMeetings;
+      loadMeetings();
+    </script>
+  </body>
+</html>
