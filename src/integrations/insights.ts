@@ -1,4 +1,5 @@
 import { completeJSON } from '../goose/llm';
+import { mockInsights } from '../goose/mocks';
 import type { CallInsights } from '../types';
 
 const SYSTEM = `You are a revenue-intelligence analyst (think Gong). Analyze the
@@ -12,6 +13,7 @@ type RawInsights = Omit<CallInsights, 'generatedAt'>;
 export async function extractInsights(transcript: string, meetingTitle: string): Promise<CallInsights> {
   const raw = await completeJSON<RawInsights>({
     system: SYSTEM,
+    mock: () => mockInsights(transcript),
     user: `Meeting: ${meetingTitle}
 
 Transcript:

@@ -69,7 +69,51 @@ Key source files:
 | Insights / coaching / emails / CRM | `src/integrations/{insights,dealCoach,followupEmails,gmailDrafts,crm}.ts` |
 | HTTP API + webhooks | `src/server/app.ts`, `src/webhooks/recallWebhooks.ts` |
 
-## Setup
+## Demo mode (zero credentials)
+
+The full flow runs end-to-end without any API keys: a mock LLM provides
+realistic notes, insights, coaching, and email drafts so you can walk a
+stakeholder through the whole product. Real Anthropic, Recall, and Google keys
+take over automatically as soon as they are set.
+
+```bash
+npm install
+npm run build && npm start    # listens on :3000
+# open http://localhost:3000, click "Load sample meeting"
+```
+
+From the UI you can:
+- toggle recording off (the meeting flips to `live_only` — bot stays, Goose stays);
+- ask Goose a question in the live chat (streams a grounded reply);
+- click **Generate post-call output** to get summary, action items, insights,
+  deal-coaching gaps with 2nd/3rd-level discovery questions, and the group +
+  per-persona email drafts.
+
+The same flow is also exposed as HTTP:
+
+```bash
+MID=$(curl -s -X POST localhost:3000/api/demo/seed | jq -r .id)
+curl -s -X POST localhost:3000/api/meetings/$MID/recording -d '{"enabled":false}' -H 'content-type: application/json'
+curl -s -X POST localhost:3000/api/meetings/$MID/finalize | jq '.followupEmails.group.subject, .coaching.recommendation'
+```
+
+## Deploying to a demo environment
+
+A multi-stage `Dockerfile` is included.
+
+```bash
+docker build -t goose-meeting-bot .
+docker run --rm -p 3000:3000 \
+  -e PUBLIC_BASE_URL=https://your-demo.example.com \
+  goose-meeting-bot
+```
+
+Drop the image into anything that runs containers (Render, Fly.io, Railway,
+Cloud Run, ECS, Kubernetes). Set the env vars from `.env.example` for whichever
+integrations you want to switch from mock to real — everything else stays in
+mock/demo mode and the app keeps working.
+
+## Setup (full / production)
 
 ```bash
 npm install

@@ -1,4 +1,5 @@
 import { completeJSON } from '../goose/llm';
+import { mockCoaching } from '../goose/mocks';
 import type { CallInsights, DealCoaching, MeetingNotes } from '../types';
 
 const SYSTEM = `You are an elite B2B sales coach trained in MEDDICC and
@@ -31,6 +32,7 @@ export async function coachDeal(args: {
   const raw = await completeJSON<RawCoaching>({
     system: SYSTEM,
     maxTokens: 3072,
+    mock: mockCoaching,
     user: `Meeting: ${args.meetingTitle}
 
 Notes: ${args.notes ? JSON.stringify(args.notes) : '(none)'}

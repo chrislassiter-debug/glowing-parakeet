@@ -8,6 +8,8 @@ import { syncOnce } from '../calendar/calendarSync';
 import { setRecording, leaveCall, dispatchBot } from '../bot/botManager';
 import { gooseService } from '../goose/liveSession';
 import { recallWebhookRouter } from '../webhooks/recallWebhooks';
+import { runPostCallPipeline } from '../integrations/postCall';
+import { seedDemoMeeting } from '../demo/seed';
 import type { TranscriptSegment } from '../types';
 
 const log = createLogger('http');
@@ -57,6 +59,19 @@ export function createApp(): Express {
     return res.json({ ok: true });
   });
 
+  // Run the post-call pipeline on demand (notes, insights, coaching, emails,
+  // recording export, CRM). Normally triggered automatically when a call ends.
+  app.post('/api/meetings/:id/finalize', async (req, res) => {
+    const meeting = meetingStore.get(String(req.params.id));
+    if (!meeting) return res.status(404).json({ error: 'not found' });
+    try {
+      await runPostCallPipeline(meeting.id);
+      return res.json(meetingStore.get(meeting.id));
+    } catch (err) {
+      return res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
   // ---- Calendar ----
   app.post('/api/calendar/sync', async (_req, res) => {
     try {
@@ -90,6 +105,15 @@ export function createApp(): Express {
 
   // ---- Recall webhooks ----
   app.use('/webhooks', recallWebhookRouter());
+
+  // ---- Demo ----
+  // Create a pre-populated demo meeting with a realistic sales discovery
+  // transcript so the live chat, recording toggle, and post-call output all
+  // work end-to-end without real Recall/calendar traffic.
+  app.post('/api/demo/seed', (_req, res) => {
+    const meeting = seedDemoMeeting();
+    return res.json({ id: meeting.id, title: meeting.title });
+  });
 
   // ---- Local testing helpers (drive Goose without real Recall traffic) ----
   app.post('/api/meetings', (req, res) => {

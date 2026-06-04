@@ -1,5 +1,4 @@
 import { createLogger } from '../util/logger';
-import { config } from '../config/env';
 import { meetingStore } from '../store/meetingStore';
 import { generateNotes } from '../goose/llm';
 import type { MeetingNotes, TrackedMeeting } from '../types';
@@ -14,11 +13,6 @@ export function transcriptToText(meeting: TrackedMeeting): string {
 export async function summarizeMeeting(meetingId: string): Promise<MeetingNotes | null> {
   const meeting = meetingStore.get(meetingId);
   if (!meeting) return null;
-
-  if (!config.features.goose) {
-    log.warn('Goose/Anthropic not configured; skipping note generation');
-    return null;
-  }
   if (meeting.transcript.length === 0) {
     // Expected when the meeting ran in live-only mode (recording was off).
     log.info(`no stored transcript for ${meetingId}; nothing to summarize`);

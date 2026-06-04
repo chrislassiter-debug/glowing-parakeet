@@ -1,4 +1,5 @@
 import { completeJSON } from '../goose/llm';
+import { mockFollowupEmails } from '../goose/mocks';
 import type { Attendee, CallInsights, FollowupEmails, MeetingNotes } from '../types';
 
 const SYSTEM = `You are a top-performing B2B account executive at Aiuto.live
@@ -55,6 +56,19 @@ export async function draftFollowupEmails(args: {
   const raw = await completeJSON<RawResult>({
     system: SYSTEM,
     maxTokens: 4096,
+    mock: () => {
+      const m = mockFollowupEmails(args.meetingTitle, args.attendees);
+      return {
+        group: { subject: m.group.subject, body: m.group.body },
+        individual: m.individual.map((e) => ({
+          recipientEmail: e.recipientEmail ?? '',
+          recipientName: e.recipientName ?? '',
+          persona: e.persona ?? '',
+          subject: e.subject,
+          body: e.body,
+        })),
+      };
+    },
     user: `Meeting: ${args.meetingTitle}
 
 Attendees:

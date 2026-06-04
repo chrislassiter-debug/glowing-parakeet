@@ -36,6 +36,12 @@ export async function* streamGooseReply(args: {
   question: string;
   meetingTitle: string;
 }): AsyncGenerator<string> {
+  if (!config.features.goose) {
+    const { mockGooseReply } = await import('./mocks');
+    yield* fakeStream(mockGooseReply(args.question, args.transcriptContext));
+    return;
+  }
+
   const userContent = `Meeting: ${args.meetingTitle}
 
 Live transcript so far:
@@ -59,6 +65,13 @@ Question from the user: ${args.question}`;
   }
 }
 
+async function* fakeStream(text: string): AsyncGenerator<string> {
+  for (const word of text.split(/(\s+)/)) {
+    yield word;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 export interface NotesResult {
   summary: string;
   actionItems: string[];
@@ -67,6 +80,10 @@ export interface NotesResult {
 
 /** Generate post-meeting notes / action items from a full transcript. */
 export async function generateNotes(transcript: string, meetingTitle: string): Promise<NotesResult> {
+  if (!config.features.goose) {
+    const { mockNotes } = await import('./mocks');
+    return mockNotes(transcript, meetingTitle);
+  }
   const res = await getClient().messages.create({
     model: config.anthropic.notesModel,
     max_tokens: 2048,
@@ -113,13 +130,22 @@ function stripFences(s: string): string {
     .trim();
 }
 
-/** Run a one-shot completion expecting JSON output and parse it. */
+/**
+ * Run a one-shot completion expecting JSON output and parse it. When the
+ * Anthropic key is missing, returns the `mock` factory output so the demo
+ * pipeline still produces realistic content end-to-end.
+ */
 export async function completeJSON<T>(args: {
   system: string;
   user: string;
   model?: string;
   maxTokens?: number;
+  mock?: () => T;
 }): Promise<T> {
+  if (!config.features.goose) {
+    if (!args.mock) throw new Error('Anthropic is not configured and no mock provided');
+    return args.mock();
+  }
   const res = await getClient().messages.create({
     model: args.model ?? config.anthropic.notesModel,
     max_tokens: args.maxTokens ?? 2048,

@@ -56,7 +56,7 @@ export async function runPostCallPipeline(meetingId: string): Promise<void> {
   }
 
   // 3. Insight scrubbing.
-  if (config.insights.enabled && config.features.goose) {
+  if (config.insights.enabled) {
     try {
       const insights = await extractInsights(transcript, current.title);
       meetingStore.update(meetingId, { insights });
@@ -66,38 +66,34 @@ export async function runPostCallPipeline(meetingId: string): Promise<void> {
   }
 
   // 4. Follow-up emails (group + per-persona).
-  if (config.features.goose) {
-    try {
-      const m = meetingStore.get(meetingId)!;
-      let followupEmails = await draftFollowupEmails({
-        transcript,
-        meetingTitle: m.title,
-        attendees: m.attendees,
-        notes: m.notes,
-        insights: m.insights,
-      });
-      // Optionally land them as Gmail drafts for human review (never auto-sent).
-      followupEmails = await createGmailDrafts(followupEmails, m.attendees);
-      meetingStore.update(meetingId, { followupEmails });
-    } catch (err) {
-      log.error('follow-up email drafting failed', err);
-    }
+  try {
+    const m = meetingStore.get(meetingId)!;
+    let followupEmails = await draftFollowupEmails({
+      transcript,
+      meetingTitle: m.title,
+      attendees: m.attendees,
+      notes: m.notes,
+      insights: m.insights,
+    });
+    // Optionally land them as Gmail drafts for human review (never auto-sent).
+    followupEmails = await createGmailDrafts(followupEmails, m.attendees);
+    meetingStore.update(meetingId, { followupEmails });
+  } catch (err) {
+    log.error('follow-up email drafting failed', err);
   }
 
   // 5. Deal coaching: discovery gaps + layered follow-up questions.
-  if (config.features.goose) {
-    try {
-      const m = meetingStore.get(meetingId)!;
-      const coaching = await coachDeal({
-        transcript,
-        meetingTitle: m.title,
-        notes: m.notes,
-        insights: m.insights,
-      });
-      meetingStore.update(meetingId, { coaching });
-    } catch (err) {
-      log.error('deal coaching failed', err);
-    }
+  try {
+    const m = meetingStore.get(meetingId)!;
+    const coaching = await coachDeal({
+      transcript,
+      meetingTitle: m.title,
+      notes: m.notes,
+      insights: m.insights,
+    });
+    meetingStore.update(meetingId, { coaching });
+  } catch (err) {
+    log.error('deal coaching failed', err);
   }
 
   // 6. CRM attachment.

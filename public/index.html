@@ -29,6 +29,24 @@
       button.secondary { background: transparent; color: inherit; }
       label.toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; }
       .hint { font-size: 12px; opacity: .6; }
+      .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+      .tab { background: transparent; color: inherit; border: 1px solid #8886; opacity: .6; }
+      .tab.active { opacity: 1; border-color: #4a90d9; color: #4a90d9; }
+      .hidden { display: none; }
+      .result { margin-bottom: 16px; }
+      .result h3 { font-size: 13px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+      .result ul { margin: 4px 0; padding-left: 18px; }
+      .result li { font-size: 13px; margin-bottom: 3px; }
+      .pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #8882; }
+      .pill.advance { background: #3aa05522; color: #3aa055; }
+      .pill.disqualify { background: #d04a4a22; color: #d04a4a; }
+      .pill.needs_discovery { background: #e2a83322; color: #e2a833; }
+      .email { border: 1px solid #8884; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+      .email .meta { font-size: 12px; opacity: .7; margin-bottom: 4px; }
+      .email .subj { font-weight: 600; font-size: 13px; }
+      .email pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 6px 0 0; }
+      .thread { border-left: 2px solid #4a90d9; padding-left: 8px; margin-bottom: 10px; }
+      .thread .why { font-size: 12px; opacity: .7; font-style: italic; }
     </style>
   </head>
   <body>
@@ -48,8 +66,9 @@
       <button class="secondary" id="refresh">Refresh</button>
       <hr />
       <h2>Demo</h2>
-      <button class="secondary" id="newMeeting">New test meeting</button>
-      <p class="hint">Creates an in-call meeting you can drive without Recall.ai.</p>
+      <button id="seedDemo">Load sample meeting</button>
+      <p class="hint">Acme ↔ Aiuto discovery call with a real transcript — try the recording toggle, ask Goose, then click <em>Generate post-call output</em>.</p>
+      <button class="secondary" id="newMeeting">New empty meeting</button>
     </div>
 
     <div class="col">
@@ -62,12 +81,24 @@
     </div>
 
     <div class="col">
-      <h2>Ask Goose</h2>
-      <div id="chat"></div>
-      <form id="askForm">
-        <input type="text" id="askText" placeholder="Ask Goose about the call…" />
-        <button type="submit">Ask</button>
-      </form>
+      <div class="tabs">
+        <button class="tab active" data-tab="chat">Ask Goose</button>
+        <button class="tab" data-tab="results">Post-call</button>
+      </div>
+
+      <div id="tab-chat" class="tabpane">
+        <div id="chat"></div>
+        <form id="askForm">
+          <input type="text" id="askText" placeholder="Ask Goose about the call…" />
+          <button type="submit">Ask</button>
+        </form>
+      </div>
+
+      <div id="tab-results" class="tabpane hidden">
+        <button id="finalizeBtn">Generate post-call output</button>
+        <span class="hint">Runs notes, insights, coaching &amp; email drafts (needs ANTHROPIC_API_KEY).</span>
+        <div id="results"></div>
+      </div>
     </div>
 
     <script>
@@ -97,7 +128,10 @@
         activeId = id;
         $('transcript').innerHTML = '';
         $('chat').innerHTML = '';
+        $('results').innerHTML = '';
+        $('finalizeBtn').textContent = 'Generate post-call output';
         loadMeetings();
+        loadResults(id);
         connect(id);
       }
 
@@ -161,6 +195,13 @@
         $('simText').value = '';
       };
 
+      $('seedDemo').onclick = async () => {
+        const res = await fetch('/api/demo/seed', { method: 'POST' });
+        const m = await res.json();
+        await loadMeetings();
+        selectMeeting(m.id);
+      };
+
       $('newMeeting').onclick = async () => {
         const res = await fetch('/api/meetings', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -172,6 +213,96 @@
       };
 
       $('refresh').onclick = loadMeetings;
+
+      // Tabs
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.onclick = () => {
+          document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+          t.classList.add('active');
+          $('tab-chat').classList.toggle('hidden', t.dataset.tab !== 'chat');
+          $('tab-results').classList.toggle('hidden', t.dataset.tab !== 'results');
+        };
+      });
+
+      $('finalizeBtn').onclick = async () => {
+        if (!activeId) return;
+        $('finalizeBtn').disabled = true;
+        $('finalizeBtn').textContent = 'Generating…';
+        try {
+          const res = await fetch(`/api/meetings/${activeId}/finalize`, { method: 'POST' });
+          renderResults(await res.json());
+        } catch (e) {
+          $('results').innerHTML = '<p class="hint">Failed to generate. Check server logs.</p>';
+        }
+        $('finalizeBtn').disabled = false;
+        $('finalizeBtn').textContent = 'Regenerate post-call output';
+      };
+
+      async function loadResults(id) {
+        const res = await fetch(`/api/meetings/${id}`);
+        renderResults(await res.json());
+      }
+
+      function ul(items) { return items && items.length ? `<ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '<p class="hint">—</p>'; }
+
+      function renderResults(m) {
+        if (!m) { $('results').innerHTML = ''; return; }
+        let html = '';
+
+        if (m.notes) {
+          html += `<div class="result"><h3>Summary</h3><p>${escapeHtml(m.notes.summary)}</p>`;
+          html += `<h3>Action items</h3>${ul(m.notes.actionItems)}`;
+          html += `<h3>Topics</h3>${ul(m.notes.topics)}</div>`;
+        }
+
+        if (m.insights) {
+          html += `<div class="result"><h3>Insights</h3>
+            <p><span class="pill">${escapeHtml(m.insights.sentiment)}</span></p>
+            <h3>Objections</h3>${ul(m.insights.objections)}
+            <h3>Buying signals</h3>${ul(m.insights.buyingSignals)}
+            <h3>Risks</h3>${ul(m.insights.risks)}
+            <h3>Next steps</h3>${ul(m.insights.nextSteps)}</div>`;
+        }
+
+        if (m.coaching) {
+          html += `<div class="result"><h3>Deal coaching</h3>
+            <p><span class="pill ${m.coaching.recommendation}">${escapeHtml(m.coaching.recommendation)}</span></p>
+            <p class="hint">${escapeHtml(m.coaching.rationale)}</p>
+            <h3>Information gaps</h3>${ul(m.coaching.informationGaps)}
+            <h3>Discovery questions</h3>`;
+          for (const t of m.coaching.discoveryThreads || []) {
+            html += `<div class="thread"><strong>${escapeHtml(t.topic)}</strong>
+              <div class="why">${escapeHtml(t.whyItMatters)}</div>
+              <em>2nd level:</em>${ul(t.secondLevelQuestions)}
+              <em>3rd level:</em>${ul(t.thirdLevelQuestions)}</div>`;
+          }
+          html += `<h3>Next best actions</h3>${ul(m.coaching.nextBestActions)}</div>`;
+        }
+
+        if (m.followupEmails) {
+          html += `<div class="result"><h3>Follow-up emails</h3>`;
+          html += renderEmail('Group', m.followupEmails.group);
+          for (const e of m.followupEmails.individual || []) html += renderEmail(e.persona || 'Individual', e);
+          html += `</div>`;
+        }
+
+        if (m.recordingExports && m.recordingExports.length) {
+          html += `<div class="result"><h3>Recording exports</h3>${ul(m.recordingExports.map((e) => `${e.destination}: ${e.location}`))}</div>`;
+        }
+
+        $('results').innerHTML = html || '<p class="hint">No post-call output yet. Click “Generate”.</p>';
+      }
+
+      function renderEmail(label, e) {
+        if (!e) return '';
+        const draft = e.draftRef ? ' · Gmail draft created' : '';
+        return `<div class="email">
+          <div class="meta">${escapeHtml(label)}${e.recipientEmail ? ' → ' + escapeHtml(e.recipientEmail) : ''}${draft}</div>
+          <div class="subj">${escapeHtml(e.subject)}</div>
+          <pre>${escapeHtml(e.body)}</pre>
+        </div>`;
+      }
+
       loadMeetings();
     </script>
   </body>
