@@ -15,6 +15,8 @@ A Claude-powered assistant you install on a real machine — with **desktop**,
 - **A cross-platform install wizard** (`installer/`) — consent, config, done.
 - **The voice** (`personas/aiuto.voice.md`) — the assistant's persona, a single
   file you edit. Replace the placeholder with your Claude project's voice.
+- **A drop-in knowledge folder** (`knowledge/`) — the customer drops files and
+  notes here; the assistant reads them and gives actionable answers during a call.
 
 ## Quick start
 ```bash

@@ -53,9 +53,43 @@ function writeEnv(values) {
     `AIUTO_HOST=${values.host}`,
     `AIUTO_INSTALL_NAME=${values.name}`,
     `AIUTO_DATA_SCOPE=${values.dataScope}`,
+    `AIUTO_KNOWLEDGE_DIR=${values.knowledgeDir}`,
     '',
   ];
   fs.writeFileSync(ENV_PATH, lines.join('\n'), { mode: 0o600 });
+}
+
+// Creates the drop-in knowledge folder and seeds it with instructions so the
+// customer knows what to put there for the assistant to use during a call.
+function seedKnowledgeFolder(dirRel) {
+  const dir = path.isAbsolute(dirRel) ? dirRel : path.join(ROOT, dirRel);
+  fs.mkdirSync(dir, { recursive: true });
+  const readme = path.join(dir, 'README.md');
+  if (!fs.existsSync(readme)) {
+    fs.writeFileSync(readme, `# Drop your reference material here
+
+Anything you place in this folder is loaded by the assistant and used as
+context to give actionable answers during a call.
+
+## What to add
+- Account notes, customer context, call scripts, FAQs
+- Product/pricing sheets, policies, playbooks
+- Anything the assistant should know before or during the call
+
+## Supported formats (read as text)
+.md  .txt  .csv  .tsv  .json  .yaml  .yml  .log  .html
+
+Other formats (PDF, Word, etc.) are skipped for now — export or paste them as
+text/markdown to include them.
+
+## Tips
+- Use clear file names — the assistant cites the file it draws from.
+- Keep individual files focused; split very large documents.
+- Files update live: edit here and the next message uses the new content.
+- This README itself is ignored, so it won't clutter the assistant's context.
+`);
+  }
+  return dir;
 }
 
 async function main() {
@@ -110,15 +144,30 @@ async function main() {
   say(`  ${c.dim}none${c.reset}          no local data at all`);
   const dataScope = await ask('Data scope:', 'conversation');
 
+  // 5. Knowledge folder — where the customer drops files for the assistant to
+  //    use as actionable reference during a call.
+  say('');
+  say(`${c.bold}Knowledge folder${c.reset} — a folder you drop files and notes into.`);
+  say(`  ${c.dim}The assistant reads what's here and uses it to give actionable${c.reset}`);
+  say(`  ${c.dim}answers during a call (account notes, scripts, FAQs, playbooks…).${c.reset}`);
+  const knowledgeDir = await ask('Folder path:', 'knowledge');
+  let knowledgeAbs = '';
+  try {
+    knowledgeAbs = seedKnowledgeFolder(knowledgeDir);
+    say(`${c.green}✓ Created ${knowledgeAbs}${c.reset} ${c.dim}(see the README inside)${c.reset}`);
+  } catch (e) {
+    say(`${c.yellow}Could not create the folder (${e.message}); the assistant will create it on first run.${c.reset}`);
+  }
+
   const allowLan = await confirm('Allow your phone to connect over your local network?', true);
   const host = allowLan ? '0.0.0.0' : '127.0.0.1';
 
-  // 5. Write config
-  writeEnv({ apiKey, model, port, host, name, dataScope });
+  // 6. Write config
+  writeEnv({ apiKey, model, port, host, name, dataScope, knowledgeDir });
   say('');
   say(`${c.green}✓ Wrote configuration to .env${c.reset}`);
 
-  // 6. Install dependencies
+  // 7. Install dependencies
   const doInstall = await confirm('Install dependencies now (npm install)?', true);
   if (doInstall) {
     say(`${c.dim}Running npm install…${c.reset}`);
@@ -132,9 +181,11 @@ async function main() {
     }
   }
 
-  // 7. Done
+  // 8. Done
   say('');
   say(`${c.accent}${c.bold}  Setup complete.${c.reset}`);
+  say('');
+  say(`  Drop files for the assistant into:  ${c.bold}${knowledgeAbs || knowledgeDir}${c.reset}`);
   say('');
   say('  Start Aiuto.live with:');
   say(`    ${c.bold}npm start${c.reset}`);

@@ -19,7 +19,16 @@ export const config = {
   host: process.env.AIUTO_HOST || '0.0.0.0',
   installName: process.env.AIUTO_INSTALL_NAME || 'Aiuto.live',
   dataScope: process.env.AIUTO_DATA_SCOPE || 'conversation',
+  // Folder the customer drops files/notes into for the assistant to use as
+  // actionable reference during a call.
+  knowledgeDir: process.env.AIUTO_KNOWLEDGE_DIR || 'knowledge',
 };
+
+export function knowledgePath() {
+  return path.isAbsolute(config.knowledgeDir)
+    ? config.knowledgeDir
+    : path.join(REPO_ROOT, config.knowledgeDir);
+}
 
 export function isConfigured() {
   return Boolean(config.apiKey);

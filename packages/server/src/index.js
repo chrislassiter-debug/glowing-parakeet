@@ -9,6 +9,7 @@ import express from 'express';
 import { config, isConfigured, REPO_ROOT } from './config.js';
 import { streamChat } from './claude.js';
 import { personaTitle } from './persona.js';
+import { knowledgeStatus } from './knowledge.js';
 import { createPairingCode, redeemPairingCode, isValidToken } from './pairing.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -55,6 +56,7 @@ app.get('/api/config', (_req, res) => {
     model: config.model,
     dataScope: config.dataScope,
     configured: isConfigured(),
+    knowledge: knowledgeStatus(),
   });
 });
 

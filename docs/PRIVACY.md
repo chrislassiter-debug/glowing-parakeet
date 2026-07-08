@@ -29,6 +29,14 @@ The wizard asks what the assistant may work with:
 
 The scope is written to `.env` as `AIUTO_DATA_SCOPE` and shown to clients.
 
+## The knowledge folder
+The install wizard sets up a drop-in folder (default `knowledge/`) where you
+place files for the assistant to use as reference during a call. Those files
+stay on the machine. Their text is sent to the Claude API only as part of
+answering a message (the same path as your chat text), and only while the data
+scope is not `none`. The folder is git-ignored so customer material is never
+committed. Don't put anything in it you wouldn't want included in a reply.
+
 ## The API key
 Your Anthropic API key is stored locally in `.env` with `600` permissions
 (owner read/write only) and is never sent anywhere except to Anthropic as the

@@ -3,6 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from './config.js';
 import { loadPersona } from './persona.js';
+import { knowledgeSystemBlock } from './knowledge.js';
 
 let client = null;
 function getClient() {
@@ -20,7 +21,8 @@ function getClient() {
 // Returns the full assembled reply text.
 export async function streamChat({ messages, onText, signal }) {
   const anthropic = getClient();
-  const system = loadPersona();
+  // Persona (the "voice") + any drop-in reference material for this call.
+  const system = loadPersona() + knowledgeSystemBlock();
 
   let full = '';
   const stream = anthropic.messages.stream(

@@ -17,6 +17,7 @@ local server, which is the only component that talks to the Claude API.
                          └─────────────────┬───────────────────┘
                                            │ reads
                                   personas/aiuto.voice.md  ← the assistant's "voice"
+                                  knowledge/               ← customer drop-in files (call reference)
                                   .env                     ← config + API key
 ```
 
@@ -30,6 +31,7 @@ local server, which is the only component that talks to the Claude API.
 | `apps/mobile`           | The phone app (Expo / React Native).                            |
 | `installer/`            | The cross-platform install wizard + bootstrap scripts.          |
 | `personas/aiuto.voice.md` | The assistant's persona/voice (the system prompt).            |
+| `knowledge/`            | Customer drop-in folder. Files here are loaded as call reference. |
 | `.env`                  | Runtime config (written by the wizard; git-ignored).            |
 
 ## The "voice"
@@ -38,6 +40,16 @@ prompt on every turn. Editing it changes the assistant's personality with no
 restart (it's re-read when the file's mtime changes). Replace the placeholder
 with the exact voice from your Claude project when you have it — nothing else in
 the code needs to change.
+
+## Call reference (the knowledge folder)
+`AIUTO_KNOWLEDGE_DIR` (default `knowledge/`) is a folder the customer drops files
+into — account notes, scripts, FAQs, policies, playbooks. On each turn the
+server reads the text files there and appends them to the system prompt as a
+"reference material for this call" block, so the assistant gives actionable,
+grounded answers and cites the file it drew from. Files update live (re-read
+when they change), text formats are read directly, binaries are skipped, and the
+total is capped to stay within the context window. Loading is disabled when the
+data scope is `none`. The folder stays on the machine and is git-ignored.
 
 ## The model
 Configured by `AIUTO_MODEL`, default `claude-opus-4-8` (Anthropic's most capable

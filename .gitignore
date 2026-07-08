@@ -8,6 +8,9 @@ node_modules/
 config/runtime.json
 *.key
 
+# Customer-dropped reference material — stays on the customer's machine
+knowledge/
+
 # Logs
 *.log
 logs/

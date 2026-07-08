@@ -24,6 +24,10 @@ async function loadConfig() {
     $('#name').textContent = c.name || 'Aiuto.live';
     $('#model').textContent = c.configured ? c.model : 'not configured — run the wizard';
     if (!c.configured) addBubble('system', 'No API key configured yet. Run the install wizard, then reload.');
+    if (c.knowledge?.loaded) {
+      const n = c.knowledge.fileCount;
+      addBubble('system', `${n} reference file${n === 1 ? '' : 's'} loaded from “${c.knowledge.dir}” — I'll use them during the call.`);
+    }
   } catch {
     addBubble('system', 'Could not reach the Aiuto.live backend.');
   }
