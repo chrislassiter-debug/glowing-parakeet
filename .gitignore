@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Runtime config & secrets — NEVER commit these
+.env
+.env.local
+config/runtime.json
+*.key
+
+# Logs
+*.log
+logs/
+
+# Mobile / Expo
+.expo/
+apps/mobile/.expo/
+dist/
+web-build/
+
+# OS
+.DS_Store
+Thumbs.db

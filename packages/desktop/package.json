@@ -1,0 +1,11 @@
+{
+  "name": "@aiuto/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aiuto.live desktop launcher — runs the backend and opens the app.",
+  "bin": { "aiuto-desktop": "launch.js" },
+  "scripts": {
+    "start": "node launch.js"
+  }
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aiuto.live</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="dot"></span> <strong id="name">Aiuto.live</strong></div>
+      <div class="meta"><span id="model"></span></div>
+      <button id="pairBtn" class="ghost">Connect phone</button>
+    </header>
+
+    <main id="log" class="log" aria-live="polite"></main>
+
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="Ask Aiuto…" autocomplete="off"></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+
+    <dialog id="pairDialog">
+      <h2>Connect your phone</h2>
+      <p>Open the Aiuto.live app on your phone and enter this code.</p>
+      <div class="code" id="pairCode">------</div>
+      <p class="hint">On the phone, use this address: <code id="lanUrl"></code></p>
+      <p class="hint" id="pairExpiry"></p>
+      <form method="dialog"><button>Done</button></form>
+    </dialog>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>

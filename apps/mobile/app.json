@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Aiuto.live",
+    "slug": "aiuto-live",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#0f1115"
+    },
+    "ios": { "supportsTablet": true },
+    "android": {
+      "package": "live.aiuto.app"
+    },
+    "web": { "bundler": "metro" }
+  }
+}
