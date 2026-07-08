@@ -1,0 +1,761 @@
+<title>Goose — Live Sales Copilot Demo</title>
+<style>
+  :root {
+    --ground: #F2F4F3;
+    --panel: #FFFFFF;
+    --panel-2: #EAEEEC;
+    --ink: #1C2426;
+    --muted: #5B6A6C;
+    --line: #D8DEDC;
+    --accent: #D95B18;
+    --accent-soft: #D95B1818;
+    --teal: #275D58;
+    --teal-soft: #275D5814;
+    --rec: #C0392B;
+    --live: #2E7D57;
+    --live-soft: #2E7D5718;
+    --rec-soft: #C0392B16;
+    --shadow: 0 1px 2px rgba(20, 28, 30, .06), 0 8px 24px rgba(20, 28, 30, .05);
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #12181A;
+      --panel: #1A2224;
+      --panel-2: #202A2C;
+      --ink: #E8ECEA;
+      --muted: #8FA0A0;
+      --line: #2C3739;
+      --accent: #F07B33;
+      --accent-soft: #F07B3322;
+      --teal: #5FB3AB;
+      --teal-soft: #5FB3AB1A;
+      --rec: #E05A4C;
+      --live: #4CAF7D;
+      --live-soft: #4CAF7D1F;
+      --rec-soft: #E05A4C1F;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #12181A;
+    --panel: #1A2224;
+    --panel-2: #202A2C;
+    --ink: #E8ECEA;
+    --muted: #8FA0A0;
+    --line: #2C3739;
+    --accent: #F07B33;
+    --accent-soft: #F07B3322;
+    --teal: #5FB3AB;
+    --teal-soft: #5FB3AB1A;
+    --rec: #E05A4C;
+    --live: #4CAF7D;
+    --live-soft: #4CAF7D1F;
+    --rec-soft: #E05A4C1F;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+  :root[data-theme="light"] {
+    --ground: #F2F4F3;
+    --panel: #FFFFFF;
+    --panel-2: #EAEEEC;
+    --ink: #1C2426;
+    --muted: #5B6A6C;
+    --line: #D8DEDC;
+    --accent: #D95B18;
+    --accent-soft: #D95B1818;
+    --teal: #275D58;
+    --teal-soft: #275D5814;
+    --rec: #C0392B;
+    --live: #2E7D57;
+    --live-soft: #2E7D5718;
+    --rec-soft: #C0392B16;
+    --shadow: 0 1px 2px rgba(20, 28, 30, .06), 0 8px 24px rgba(20, 28, 30, .05);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- header ---------- */
+  header {
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 12px 0; flex-wrap: wrap; }
+  .wordmark { display: flex; align-items: baseline; gap: 8px; }
+  .wordmark .goose { font-size: 22px; }
+  .wordmark strong { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+  .wordmark .by { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: .06em; }
+  .spacer { flex: 1; }
+  .thesis { font-size: 12.5px; color: var(--muted); max-width: 340px; line-height: 1.35; }
+  .thesis em { color: var(--ink); font-style: normal; font-weight: 600; }
+
+  .recwrap { display: flex; align-items: center; gap: 10px; }
+  .switch {
+    position: relative; width: 44px; height: 24px; border-radius: 999px;
+    background: var(--rec); border: none; cursor: pointer; transition: background .2s;
+    flex: none;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 23px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; transition: left .2s;
+  }
+  .switch[aria-checked="false"] { background: var(--live); }
+  .switch[aria-checked="false"]::after { left: 3px; }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .statepill {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .08em; font-weight: 700;
+    padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .statepill.rec { background: var(--rec-soft); color: var(--rec); }
+  .statepill.live { background: var(--live-soft); color: var(--live); }
+  .statepill.rec .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rec); margin-right: 5px; animation: blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) {
+    .statepill.rec .dot { animation: none; }
+    * { transition: none !important; }
+  }
+
+  /* ---------- console ---------- */
+  .console {
+    display: grid; grid-template-columns: 250px 1fr 1fr; gap: 14px;
+    margin: 22px 0;
+  }
+  .pane {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0;
+  }
+  .pane-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: var(--muted);
+    text-transform: uppercase; display: flex; align-items: center; gap: 8px;
+  }
+  .pane-body { padding: 14px; overflow-y: auto; flex: 1; min-height: 0; }
+  .console .pane { height: 540px; }
+
+  /* meeting pane */
+  .mtitle { font-weight: 700; font-size: 15px; letter-spacing: -.01em; margin: 0 0 2px; }
+  .msub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .att { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff;
+  }
+  .tag {
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: .06em; padding: 2px 6px;
+    border-radius: 4px; margin-left: auto;
+  }
+  .tag.ext { background: var(--accent-soft); color: var(--accent); }
+  .tag.int { background: var(--teal-soft); color: var(--teal); }
+  .counters { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+  .counter { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+  .counter b { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink); }
+  .counter b.frozen { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--rec); }
+  .privnote {
+    margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.45;
+    background: var(--live-soft); color: var(--ink); border: 1px solid transparent; display: none;
+  }
+  .privnote.show { display: block; }
+  .privnote b { color: var(--live); }
+  .ctl { display: flex; gap: 8px; margin-top: 14px; }
+
+  /* buttons */
+  button.btn {
+    font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer;
+    border-radius: 7px; padding: 8px 14px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--ink); transition: filter .15s;
+  }
+  button.btn:hover { filter: brightness(.96); }
+  button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  button.btn.spice { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn:disabled { opacity: .45; cursor: default; }
+
+  /* transcript pane */
+  .tline { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px dotted var(--line); }
+  .tline:last-child { border-bottom: none; }
+  .ts { font-family: var(--mono); font-size: 10.5px; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
+  .tspeak { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .03em; margin-bottom: 1px; }
+  .tspeak.rep { color: var(--teal); }
+  .tspeak.buyer { color: var(--ink); }
+  .ttext { font-size: 13.5px; line-height: 1.5; }
+  .tline.unstored .ttext { color: var(--muted); }
+  .unstored-flag { font-family: var(--mono); font-size: 9.5px; color: var(--live); letter-spacing: .05em; margin-left: 6px; }
+  .tempty { color: var(--muted); font-size: 13px; padding: 20px 0; text-align: center; }
+
+  /* chat pane */
+  .chatlog { display: flex; flex-direction: column; gap: 10px; }
+  .msg { border-radius: 10px; padding: 10px 13px; font-size: 13.5px; line-height: 1.55; max-width: 92%; white-space: pre-wrap; }
+  .msg.user { background: var(--teal-soft); align-self: flex-end; border: 1px solid transparent; }
+  .msg.goose { background: var(--panel-2); align-self: flex-start; border: 1px solid var(--line); }
+  .msg.goose .who { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: var(--accent); font-weight: 700; display: block; margin-bottom: 4px; }
+  .chat-foot { border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 8px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-size: 11.5px; font-family: var(--mono); padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); border-color: var(--muted); }
+  .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .askrow { display: flex; gap: 8px; }
+  .askrow input {
+    flex: 1; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--ground); color: var(--ink); font-size: 13.5px; font-family: var(--sans);
+  }
+  .askrow input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+
+  /* ---------- voice section ---------- */
+  .voice { margin: 40px 0; }
+  .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+  .voice h2 {
+    font-size: clamp(22px, 3.4vw, 32px); font-weight: 800; letter-spacing: -.02em;
+    line-height: 1.15; margin: 0 0 6px; max-width: 30ch; text-wrap: balance;
+  }
+  .voice h2 .hl { color: var(--accent); }
+  .voice .sub { color: var(--muted); max-width: 62ch; margin: 0 0 22px; }
+  .books { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .book {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .book .bt { font-weight: 700; font-size: 14px; letter-spacing: -.01em; }
+  .book .ba { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .book ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--muted); display: grid; gap: 5px; }
+  .book ul li::marker { color: var(--accent); }
+  .book ul b { color: var(--ink); font-weight: 600; }
+
+  .ladder { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+  .lrow { display: grid; grid-template-columns: 120px 1fr; border-bottom: 1px solid var(--line); }
+  .lrow:last-child { border-bottom: none; }
+  .lrow .lt { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 13px 16px; border-right: 1px solid var(--line); display: flex; align-items: center; }
+  .lrow .ld { padding: 12px 16px; font-size: 13px; color: var(--muted); }
+  .lrow .ld q { color: var(--ink); font-style: italic; }
+  .lrow.t1 .lt { color: var(--muted); }
+  .lrow.t2 .lt { color: var(--teal); }
+  .lrow.t3 .lt { color: var(--accent); background: var(--accent-soft); }
+
+  /* ---------- post-call ---------- */
+  .post { margin: 44px 0 60px; }
+  .post .lede { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+  .post .lede .txt { flex: 1; min-width: 260px; }
+  .post h2 { font-size: clamp(20px, 3vw, 28px); font-weight: 800; letter-spacing: -.02em; margin: 0 0 4px; }
+  .post .sub { color: var(--muted); max-width: 60ch; margin: 0; }
+  .results { display: none; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .results.show { display: grid; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 18px 20px; }
+  .card.wide { grid-column: 1 / -1; }
+  .card h3 { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .card h4 { font-size: 12px; margin: 14px 0 5px; color: var(--ink); font-weight: 700; }
+  .card p { margin: 0 0 8px; font-size: 13.5px; }
+  .card ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+  .card li::marker { color: var(--teal); }
+  .card .pill { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 3px 9px; border-radius: 999px; }
+  .pill.mixed { background: var(--accent-soft); color: var(--accent); }
+  .pill.needs { background: var(--teal-soft); color: var(--teal); }
+  .unsaid-card { border-left: 3px solid var(--accent); }
+  .unsaid-card li::marker { color: var(--accent); }
+  .thread { border-left: 2px solid var(--teal); padding: 2px 0 2px 12px; margin: 12px 0; }
+  .thread .tt { font-weight: 700; font-size: 13.5px; }
+  .thread .why { font-size: 12px; color: var(--muted); font-style: italic; margin: 2px 0 6px; }
+  .thread .qs { font-size: 12.5px; display: grid; gap: 5px; }
+  .thread .qs .q2 b { color: var(--teal); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; }
+  .thread .qs .q3 b { color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; }
+  .email { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 10px; background: var(--ground); }
+  .email .meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+  .email .meta .persona { color: var(--accent); font-weight: 700; }
+  .email .subj { font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
+  .email pre { white-space: pre-wrap; font-family: var(--sans); font-size: 12.5px; line-height: 1.55; margin: 0; color: var(--muted); }
+  .email pre::first-line { color: var(--ink); }
+  .landrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .land { font-family: var(--mono); font-size: 11px; padding: 5px 10px; border-radius: 6px; border: 1px dashed var(--line); color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 12.5px; }
+  footer code { font-family: var(--mono); font-size: 11.5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; }
+  footer .cols { display: flex; gap: 30px; flex-wrap: wrap; }
+
+  @media (max-width: 900px) {
+    .console { grid-template-columns: 1fr; }
+    .console .pane { height: auto; max-height: 420px; }
+    .books { grid-template-columns: 1fr; }
+    .results { grid-template-columns: 1fr; }
+    .thesis { display: none; }
+  }
+</style>
+
+<header>
+  <div class="wrap bar">
+    <div class="wordmark">
+      <span class="goose">🪿</span>
+      <strong>Goose</strong>
+      <span class="by">BY AIUTO.LIVE</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="thesis">Sales is the ability to <em>effectively and timely identify and communicate value.</em></div>
+    <div class="recwrap">
+      <button class="switch" id="recSwitch" role="switch" aria-checked="true" aria-label="Toggle recording"></button>
+      <span class="statepill rec" id="statePill"><span class="dot"></span>RECORDING</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= console ================= -->
+  <section class="console" aria-label="Live call console">
+
+    <div class="pane">
+      <div class="pane-head">Meeting</div>
+      <div class="pane-body">
+        <p class="mtitle">Acme ↔ Aiuto.live — discovery call</p>
+        <p class="msub">google meet · external · bot in call</p>
+
+        <div class="att"><span class="avatar" style="background:var(--accent)">MC</span> Maya Chen <span class="tag ext">EXTERNAL</span></div>
+        <div class="att"><span class="avatar" style="background:var(--accent)">DP</span> Devon Park <span class="tag ext">EXTERNAL</span></div>
+        <div class="att"><span class="avatar" style="background:var(--teal)">CL</span> Chris Lassiter <span class="tag int">HOST</span></div>
+
+        <div class="counters">
+          <div class="counter"><span>Stored transcript</span> <b id="storedCount">0 lines</b></div>
+          <div class="counter"><span>Goose live context</span> <b id="liveCount">0 lines</b></div>
+        </div>
+
+        <div class="privnote" id="privNote">
+          <b>Recording off.</b> The bot stays in the call and Goose keeps answering from ephemeral context — nothing new is stored.
+        </div>
+
+        <div class="ctl">
+          <button class="btn primary" id="playBtn">▶ Play the call</button>
+          <button class="btn" id="skipBtn">Skip to end</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-head">Live transcript <span style="margin-left:auto;letter-spacing:0" id="clock">00:00</span></div>
+      <div class="pane-body" id="transcript">
+        <p class="tempty">Press <b>▶ Play the call</b> to stream the discovery call — or skip to the end and go straight to Goose.</p>
+      </div>
+    </div>
+
+    <div class="pane">
+      <div class="pane-head">Ask Goose</div>
+      <div class="pane-body chatlog" id="chat">
+        <div class="msg goose"><span class="who">GOOSE</span>I'm listening — to what's said, and what isn't. Ask me anything mid-call, or hit 🌶️ for the bold question this moment calls for.</div>
+      </div>
+      <div class="chat-foot">
+        <div class="chips">
+          <button class="chip" data-q="How do I handle the pricing pushback?">pricing pushback?</button>
+          <button class="chip" data-q="Who is the economic buyer here?">economic buyer?</button>
+          <button class="chip" data-q="Should I push on the timeline?">push on timeline?</button>
+        </div>
+        <div class="askrow">
+          <input id="askInput" type="text" placeholder="Ask Goose about the call…" aria-label="Ask Goose" />
+          <button class="btn primary" id="askBtn">Ask</button>
+        </div>
+        <button class="btn spice" id="spicyBtn" title="Tier-2/3 questions grounded in what this buyer said — or avoided.">🌶️ Give me a spicy question</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= voice ================= -->
+  <section class="voice">
+    <div class="eyebrow">The voice behind Goose</div>
+    <h2>Goose hears what's said — <span class="hl">and what isn't.</span></h2>
+    <p class="sub">Every answer, question, and follow-up runs through one philosophy and three books. Goose listens for silent stakeholders, dodged money questions, and hedges — then hands the rep the tiered question that goes at them.</p>
+
+    <div class="books">
+      <div class="book">
+        <div class="bt">How to Win Friends &amp; Influence People</div>
+        <div class="ba">DALE CARNEGIE</div>
+        <ul>
+          <li><b>Their interests, their words</b> — talk in terms of what the buyer cares about, echoed back in their language.</li>
+          <li><b>Never "you're wrong"</b> — ask the question that lets them discover it, and let the good idea be theirs.</li>
+          <li><b>Let the buyer talk</b> — the rep who's talking isn't learning.</li>
+        </ul>
+      </div>
+      <div class="book">
+        <div class="bt">Little Red Book of Selling</div>
+        <div class="ba">JEFFREY GITOMER</div>
+        <ul>
+          <li><b>People hate being sold, love to buy</b> — create the conditions to buy; don't pitch.</li>
+          <li><b>Price objection = value never established</b> — the answer is a sharper value case, never a discount.</li>
+          <li><b>Questions that make them stop and think</b> beat ten they can answer on autopilot.</li>
+        </ul>
+      </div>
+      <div class="book">
+        <div class="bt">The Challenger Sale</div>
+        <div class="ba">DIXON &amp; ADAMSON</div>
+        <ul>
+          <li><b>Teach, Tailor, Take control</b> — bring insight that reframes their business, per stakeholder.</li>
+          <li><b>Constructive tension is good</b> — don't cave at pushback or retreat to rapport.</li>
+          <li><b>Talk money and process early</b> — refusing to dance around them is taking control.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="ladder" role="table" aria-label="Question tiers">
+      <div class="lrow t1"><div class="lt">TIER 1</div><div class="ld">Surface — establishes facts. Necessary, never sufficient.</div></div>
+      <div class="lrow t2"><div class="lt">TIER 2</div><div class="ld">Dig — goes at the pain behind the fact. <q>"What have those hours cost you this quarter?"</q></div></div>
+      <div class="lrow t3"><div class="lt">TIER 3 🌶️</div><div class="ld">Spicy — names the elephant, quantifies inaction, tests commitment. <q>"The person who owns the budget isn't here — is that the real risk to this deal?"</q></div></div>
+    </div>
+  </section>
+
+  <!-- ================= post-call ================= -->
+  <section class="post">
+    <div class="lede">
+      <div class="txt">
+        <div class="eyebrow">After the call</div>
+        <h2>One click. Notes, the unsaid, coaching, and follow-ups.</h2>
+        <p class="sub">When the call ends, Goose exports the recording, writes the notes, scrubs for insight — including what was conspicuously <em>not</em> said — coaches the deal, and drafts human, value-driven follow-up emails. Never auto-sent.</p>
+      </div>
+      <button class="btn spice" id="genBtn" style="padding:12px 20px;font-size:14px">Generate post-call output</button>
+    </div>
+
+    <div class="results" id="results">
+
+      <div class="card">
+        <h3>📝 Notes</h3>
+        <p id="notesSummary"></p>
+        <h4>Action items</h4>
+        <ul id="notesActions"></ul>
+      </div>
+
+      <div class="card unsaid-card">
+        <h3>🤫 What wasn't said</h3>
+        <ul id="unsaidList"></ul>
+      </div>
+
+      <div class="card">
+        <h3>📊 Insights <span class="pill mixed" style="margin-left:auto">MIXED</span></h3>
+        <h4>Objections</h4><ul id="insObjections"></ul>
+        <h4>Buying signals</h4><ul id="insSignals"></ul>
+        <h4>Risks</h4><ul id="insRisks"></ul>
+      </div>
+
+      <div class="card">
+        <h3>🎯 Deal coaching <span class="pill needs" style="margin-left:auto">NEEDS DISCOVERY</span></h3>
+        <p id="coachRationale" style="font-size:12.5px;color:var(--muted)"></p>
+        <h4>Information gaps</h4><ul id="coachGaps"></ul>
+        <div id="coachThreads"></div>
+      </div>
+
+      <div class="card wide">
+        <h3>✉️ Follow-up drafts <span style="margin-left:auto;font-size:10px;letter-spacing:.06em">HUMAN REVIEW · NEVER AUTO-SENT</span></h3>
+        <div id="emails"></div>
+        <h4>Where it lands</h4>
+        <div class="landrow">
+          <span class="land">📼 recording → Drive / S3 / Dropbox / SharePoint</span>
+          <span class="land">🗂 CRM → Salesforce · HubSpot</span>
+          <span class="land">📮 Gmail drafts (optional)</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div>
+      <b>This is demo mode</b> — a scripted call with Goose's built-in mock engine, exactly what ships in the repo with zero API keys.
+    </div>
+    <div>
+      Run it for real: <code>chrislassiter-debug/glowing-parakeet</code> · branch <code>claude/meeting-bot-live-chat-lfik3</code> · <code>docker build -t goose . &amp;&amp; docker run -p 3000:3000 goose</code>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- seeded call (ported from src/demo/seed.ts) ---------- */
+  var LINES = [
+    ["Chris Lassiter", "Thanks for making the time. Before I jump into anything, mind walking me through what prompted you to take this call?"],
+    ["Maya Chen", "Sure. The short version is we're getting buried in post-call follow-up. My team spends two or three hours a day stitching notes, recording snippets, and CRM updates by hand."],
+    ["Chris Lassiter", "Got it. And when you say two or three hours — is that one rep, or across the team?"],
+    ["Maya Chen", "Per rep. We have eight AEs. So you can do the math."],
+    ["Devon Park", "And from the platform side — we've looked at Gong before. Pricing was the main blocker. Plus we have a hard rule about anything that touches recordings needing SOC 2 Type II."],
+    ["Chris Lassiter", "Understood on both. We're SOC 2 Type II, and I can send the report this week. On pricing — what made Gong specifically too high for where you are?"],
+    ["Devon Park", "Honestly the per-seat math. We're not 200 reps, we're 8. The packaging didn't fit."],
+    ["Maya Chen", "The other thing — we have a Q3 product launch. I can't pull people off real work for a multi-month onboarding right now."],
+    ["Chris Lassiter", "That's fair. What does a good onboarding look like for you — measured in what?"],
+    ["Maya Chen", "Honestly, if it took longer than two weeks for the team to feel real value, I'd consider it failed."],
+    ["Devon Park", "And from my side, I need the integration story. We're on HubSpot and Slack. If your bot adds noise to either of those, that's a no."],
+    ["Chris Lassiter", "Both first-class. I'll send you the integration surface and we can walk it through with our engineer. Maya, on the team's two-three hours a day — what would they spend that time on if it disappeared?"],
+    ["Maya Chen", "More live conversations, frankly. Our pipeline coverage is the real constraint, not close rate."],
+    ["Chris Lassiter", "That's a useful frame. If I came back with a pricing structure that's anchored to the time we give back rather than per-seat, would that be a conversation worth having?"],
+    ["Maya Chen", "Yes, but I'm not the one who signs. That'd be our CRO, Priya. I can bring her in if the numbers hold up."],
+    ["Chris Lassiter", "Perfect — that's exactly the conversation I want next. What needs to be true for you to want to bring Priya in?"],
+    ["Maya Chen", "I need to see two things. A credible 14-day onboarding plan that doesn't disrupt Q3, and a pricing model that's defensible at our size."],
+    ["Devon Park", "Plus a clean answer on the SOC 2 stuff and the HubSpot/Slack integration."],
+    ["Chris Lassiter", "Got it. Let me put together a tight package by Thursday — pricing, the SOC 2 report, the integration architecture, and a 14-day onboarding plan. Then can we schedule 30 minutes next week with Priya?"],
+    ["Maya Chen", "Send the package and I'll get her on. If she's in, this moves."]
+  ];
+
+  /* ---------- state ---------- */
+  var idx = 0;            // next line to play
+  var playing = false;
+  var recording = true;
+  var storedLines = 0;    // persisted only while recording
+  var liveLines = 0;      // always feeds Goose
+  var timer = null;
+  var lastLine = "";
+
+  /* ---------- recording toggle ---------- */
+  var recSwitch = $("recSwitch"), statePill = $("statePill"), privNote = $("privNote");
+  recSwitch.addEventListener("click", function () {
+    recording = !recording;
+    recSwitch.setAttribute("aria-checked", String(recording));
+    statePill.className = "statepill " + (recording ? "rec" : "live");
+    statePill.innerHTML = recording ? '<span class="dot"></span>RECORDING' : "LIVE-ONLY";
+    privNote.className = "privnote" + (recording ? "" : " show");
+    $("storedCount").className = recording ? "" : "frozen";
+  });
+
+  /* ---------- transcript playback ---------- */
+  var tEl = $("transcript");
+  function fmtClock(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  var elapsed = 0;
+  function addLine(pair, instant) {
+    if (idx === 0 && tEl.querySelector(".tempty")) tEl.innerHTML = "";
+    var speaker = pair[0], text = pair[1];
+    var isRep = speaker === "Chris Lassiter";
+    var row = document.createElement("div");
+    row.className = "tline" + (recording ? "" : " unstored");
+    var flag = recording ? "" : '<span class="unstored-flag">NOT STORED</span>';
+    row.innerHTML =
+      '<div class="ts">' + fmtClock(elapsed) + "</div>" +
+      '<div><div class="tspeak ' + (isRep ? "rep" : "buyer") + '">' + speaker + flag + "</div>" +
+      '<div class="ttext">' + text + "</div></div>";
+    tEl.appendChild(row);
+    if (!instant) tEl.scrollTop = tEl.scrollHeight;
+    elapsed += Math.max(4, Math.round(text.split(" ").length * 0.45));
+    $("clock").textContent = fmtClock(elapsed);
+    liveLines++;
+    if (recording) storedLines++;
+    $("liveCount").textContent = liveLines + " lines";
+    $("storedCount").textContent = storedLines + " lines";
+    lastLine = speaker + ": " + text;
+  }
+  function tick() {
+    if (idx >= LINES.length) { stop(); return; }
+    addLine(LINES[idx++]);
+    if (idx >= LINES.length) { stop(); return; }
+    timer = setTimeout(tick, reduced ? 400 : 1500);
+  }
+  function stop() {
+    playing = false;
+    if (timer) clearTimeout(timer);
+    $("playBtn").textContent = idx >= LINES.length ? "✓ Call ended" : "▶ Resume";
+    $("playBtn").disabled = idx >= LINES.length;
+  }
+  $("playBtn").addEventListener("click", function () {
+    if (playing) { stop(); $("playBtn").textContent = "▶ Resume"; return; }
+    playing = true;
+    $("playBtn").textContent = "❚❚ Pause";
+    tick();
+  });
+  $("skipBtn").addEventListener("click", function () {
+    if (timer) clearTimeout(timer);
+    while (idx < LINES.length) addLine(LINES[idx++], true);
+    tEl.scrollTop = tEl.scrollHeight;
+    stop();
+  });
+
+  /* ---------- Goose chat (ported from src/goose/mocks.ts) ---------- */
+  var chat = $("chat");
+  var streaming = false;
+
+  function mockGooseReply(question) {
+    var grounded = lastLine ? 'Based on what was just said ("' + lastLine.slice(0, 140) + '"), ' : "";
+    return grounded + 'here’s a quick read on "' + question.slice(0, 100) + '": the job right now is to identify and communicate value while the moment is warm. Acknowledge their concern in their words, then tie it to the outcome they already told you they want — business impact, not features. A useful next question: "If we both agreed this was the right fit, what would the fastest path to a decision look like?" — it surfaces process and stakeholders without pressuring, and tells you fast whether the value case is real.';
+  }
+
+  function mockSpicy() {
+    var anchor = lastLine ? 'Anchoring off the last thing said ("' + lastLine.slice(0, 120) + '"):\n\n' : "";
+    return anchor +
+      "What's NOT being said: nobody has named who signs, what it costs to do nothing, or a date. That silence is the deal risk.\n\n" +
+      "Spicy questions you can ask right now:\n\n" +
+      '1. (Tier 2 — dig at the pain) "You’ve described the hours this costs your team — what have those hours actually cost the business this quarter, in pipeline or in dollars?"\n\n' +
+      '2. (Tier 3 — name the elephant) "It sounds like everyone in this room is bought in, but the person who owns the budget isn’t here. Is that the real risk to this moving?"\n\n' +
+      '3. (Tier 3 — test commitment) "If this call goes exactly how you hoped, what happens next on your side — and by when?"\n\n' +
+      "Ask one, then be quiet. The silence after a spicy question is where the real answer lives.";
+  }
+
+  function addUserMsg(text) {
+    var d = document.createElement("div");
+    d.className = "msg user";
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  }
+  function streamGoose(fullText, done) {
+    streaming = true;
+    var d = document.createElement("div");
+    d.className = "msg goose";
+    d.innerHTML = '<span class="who">GOOSE</span>';
+    var span = document.createElement("span");
+    d.appendChild(span);
+    chat.appendChild(d);
+    var words = fullText.split(/(\s+)/), i = 0;
+    var delay = reduced ? 0 : 18;
+    (function next() {
+      if (i >= words.length) { streaming = false; if (done) done(); return; }
+      span.textContent += words[i++];
+      chat.scrollTop = chat.scrollHeight;
+      if (delay === 0) { next(); } else { setTimeout(next, delay); }
+    })();
+  }
+  function ask(q) {
+    if (!q || streaming) return;
+    addUserMsg(q);
+    streamGoose(mockGooseReply(q));
+  }
+  $("askBtn").addEventListener("click", function () {
+    ask($("askInput").value.trim());
+    $("askInput").value = "";
+  });
+  $("askInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { ask($("askInput").value.trim()); $("askInput").value = ""; }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (c) {
+    c.addEventListener("click", function () { ask(c.getAttribute("data-q")); });
+  });
+  $("spicyBtn").addEventListener("click", function () {
+    if (streaming) return;
+    addUserMsg("🌶️ Give me a spicy question");
+    streamGoose(mockSpicy());
+  });
+
+  /* ---------- post-call output (ported from the mock engine) ---------- */
+  var DATA = {
+    summary: "Discovery call with Acme (Maya Chen — sales lead; Devon Park — platform & security). Acme’s eight AEs each lose 2–3 hours a day to manual post-call work; pipeline coverage — not close rate — is their real constraint. Gong was rejected on per-seat pricing. Hard requirements: SOC 2 Type II, HubSpot + Slack integrations that add no noise, and onboarding under two weeks that clears their Q3 launch. Maya will bring in CRO Priya (the economic buyer) if Thursday’s package holds up.",
+    actions: [
+      "Send pricing anchored to time-given-back (not per-seat) + ROI model by Thursday",
+      "Share the SOC 2 Type II report and HubSpot/Slack integration architecture",
+      "Draft the 14-day onboarding plan that leaves the Q3 launch untouched",
+      "Book 30 minutes next week with CRO Priya"
+    ],
+    unsaid: [
+      "The economic buyer (CRO Priya) was referenced but never asked a question — her actual priorities are unknown",
+      "Nobody asked about contract terms or implementation cost, which a buyer close to a decision would",
+      "Budget range was never discussed — the pricing objection may be a proxy for no allocated budget",
+      "No compelling event was volunteered; the Q3 launch was framed as a reason to wait, not to move"
+    ],
+    objections: [
+      "Per-seat pricing (Gong scar tissue) — packaging must fit an 8-AE team",
+      "Onboarding time vs. the Q3 launch — anything over two weeks is a failure"
+    ],
+    signals: [
+      "“Send the package and I’ll get her on. If she’s in, this moves.”",
+      "Volunteered the pain math unprompted: 8 AEs × 2–3 hours/day",
+      "Named the outcome they want the time back for: pipeline coverage"
+    ],
+    risks: [
+      "Economic buyer not in the room — the whole deal routes through one champion",
+      "No anchored decision date; “if the numbers hold up” is a hedge, not a commitment"
+    ],
+    rationale: "Real interest and a credible champion, but the economic buyer hasn’t been met and no compelling event surfaced. One focused conversation with Priya advances this — or disqualifies it fast, which is also a win.",
+    gaps: [
+      "Priya’s priorities, and whether “time given back” is a budget line she owns",
+      "Compelling event — what happens if nothing changes by Q4, and who wears it",
+      "Budget range — never validated in the call",
+      "Decision process — who else weighs in after Priya"
+    ],
+    threads: [
+      {
+        t: "Quantify the cost of the current workflow gap",
+        why: "Pricing concerns evaporate when the business cost of inaction is concrete and shared.",
+        q2: "“You said the team loses 2–3 hours a day — what has that actually cost you this quarter, in pipeline or in dollars?”",
+        q3: "“If this status quo runs through Q4, what does it cost — and whose number does it come out of?”"
+      },
+      {
+        t: "Anchor the decision process and economic buyer",
+        why: "A stalled deal usually means we never met the person who signs.",
+        q2: "“Walk me through how a tool like ours got bought here before — who was involved, and what nearly killed it?”",
+        q3: "“It sounds like you’re in, but Priya owns the budget and she hasn’t heard any of this. Is that the real risk to this deal?”"
+      }
+    ],
+    emails: [
+      {
+        meta: "GROUP → maya@acme.com, devon@acme.com", persona: "",
+        subj: "Quick recap & next step — Acme × Aiuto.live",
+        body: "Hi both,\n\nThanks for a sharp conversation today. Recapping so we’re aligned:\n\n— The real cost you named: 8 AEs × 2–3 hours/day on manual post-call work, when pipeline coverage is the constraint that matters.\n— What has to be true: pricing that’s defensible at your size, SOC 2 Type II, HubSpot + Slack with zero added noise, and onboarding inside 14 days that clears the Q3 launch.\n— My side by Thursday: the pricing model anchored to time given back, the SOC 2 report, the integration architecture, and the 14-day plan.\n\nOne thing worth deciding before Thursday: when the package lands, what would make it a fast no? Knowing that helps me not waste Priya’s time — or yours.\n\nTalk soon,\nChris"
+      },
+      {
+        meta: "INDIVIDUAL → maya@acme.com ·", persona: "CHAMPION / ECONOMIC-BUYER PATH",
+        subj: "Maya — the math for Priya",
+        body: "Hi Maya,\n\nYou said pipeline coverage — not close rate — is the constraint. That’s the frame I’m building Thursday’s package around: 8 reps × 2.5 hrs/day is roughly 100 selling hours a week your team isn’t spending in live conversations.\n\nBefore I put numbers in front of Priya, one ask: if my math on the cost of the status quo is off, tell me where — it sharpens the case either way.\n\nIf the fit is right, the goal is a fast yes. If it isn’t, I’d rather we find that out together next week than in month three.\n\n— Chris"
+      },
+      {
+        meta: "INDIVIDUAL → devon@acme.com ·", persona: "TECHNICAL EVALUATOR",
+        subj: "Devon — SOC 2 + the HubSpot/Slack surface",
+        body: "Hi Devon,\n\nYour bar was clear: SOC 2 Type II, and HubSpot + Slack integrations that add zero noise. Fair bar.\n\nComing your way today: the SOC 2 Type II report, our standard security questionnaire response, and a one-page architecture of exactly what touches HubSpot and what posts to Slack (spoiler: nothing posts without a human choosing to).\n\n30 minutes with the engineer who owns that surface — worth it before the Priya conversation? You’ll ask harder questions than she will, and I’d rather take them first.\n\n— Chris"
+      }
+    ]
+  };
+
+  $("genBtn").addEventListener("click", function () {
+    $("genBtn").disabled = true;
+    $("genBtn").textContent = "Generating…";
+    setTimeout(function () {
+      $("notesSummary").textContent = DATA.summary;
+      fill("notesActions", DATA.actions);
+      fill("unsaidList", DATA.unsaid);
+      fill("insObjections", DATA.objections);
+      fill("insSignals", DATA.signals);
+      fill("insRisks", DATA.risks);
+      $("coachRationale").textContent = DATA.rationale;
+      fill("coachGaps", DATA.gaps);
+      var th = $("coachThreads");
+      th.innerHTML = "";
+      DATA.threads.forEach(function (t) {
+        var d = document.createElement("div");
+        d.className = "thread";
+        d.innerHTML = '<div class="tt">' + t.t + '</div><div class="why">' + t.why + '</div>' +
+          '<div class="qs"><div class="q2"><b>TIER 2</b> ' + t.q2 + '</div>' +
+          '<div class="q3"><b>TIER 3 🌶️</b> ' + t.q3 + "</div></div>";
+        th.appendChild(d);
+      });
+      var em = $("emails");
+      em.innerHTML = "";
+      DATA.emails.forEach(function (e) {
+        var d = document.createElement("div");
+        d.className = "email";
+        var persona = e.persona ? ' <span class="persona">' + e.persona + "</span>" : "";
+        d.innerHTML = '<div class="meta">' + e.meta + persona + '</div><div class="subj">' + e.subj + '</div><pre></pre>';
+        d.querySelector("pre").textContent = e.body;
+        em.appendChild(d);
+      });
+      $("results").className = "results show";
+      $("genBtn").textContent = "✓ Generated";
+      $("results").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }, reduced ? 100 : 700);
+  });
+
+  function fill(id, items) {
+    var ul = $(id);
+    ul.innerHTML = "";
+    items.forEach(function (t) {
+      var li = document.createElement("li");
+      li.textContent = t;
+      ul.appendChild(li);
+    });
+  }
+})();
+</script>
