@@ -7,7 +7,7 @@ import type { TranscriptSegment, TrackedMeeting } from '../types';
 
 const log = createLogger('ws');
 
-type ClientMessage = { type: 'ask'; question: string };
+type ClientMessage = { type: 'ask'; question: string } | { type: 'suggest' };
 
 const rooms = new Map<string, Set<WebSocket>>();
 
@@ -69,6 +69,8 @@ export function attachWebSocketServer(server: Server): void {
       }
       if (msg.type === 'ask' && typeof msg.question === 'string') {
         void answer(ws, meetingId, msg.question);
+      } else if (msg.type === 'suggest') {
+        void suggest(ws, meetingId);
       }
     });
 
@@ -90,15 +92,26 @@ async function answer(ws: WebSocket, meetingId: string, question: string): Promi
   const meeting = meetingStore.get(meetingId);
   if (!meeting) return;
   const session = gooseService.ensure(meetingId, meeting.title);
+  await streamToClient(ws, session.ask(question));
+}
 
+/** Stream spicy tier-2/3 question suggestions for the live call. */
+async function suggest(ws: WebSocket, meetingId: string): Promise<void> {
+  const meeting = meetingStore.get(meetingId);
+  if (!meeting) return;
+  const session = gooseService.ensure(meetingId, meeting.title);
+  await streamToClient(ws, session.suggest());
+}
+
+async function streamToClient(ws: WebSocket, stream: AsyncGenerator<string>): Promise<void> {
   send(ws, { type: 'goose:start' });
   try {
-    for await (const delta of session.ask(question)) {
+    for await (const delta of stream) {
       send(ws, { type: 'goose:delta', text: delta });
     }
     send(ws, { type: 'goose:done' });
   } catch (err) {
-    log.error('Goose answer failed', err);
+    log.error('Goose stream failed', err);
     send(ws, { type: 'error', message: 'Goose is unavailable (check ANTHROPIC_API_KEY)' });
   }
 }

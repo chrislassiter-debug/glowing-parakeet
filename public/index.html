@@ -92,6 +92,7 @@
           <input type="text" id="askText" placeholder="Ask Goose about the call…" />
           <button type="submit">Ask</button>
         </form>
+        <button class="secondary" id="spicyBtn" style="margin-top:8px" title="Goose reads what's said — and what isn't — and hands you tier-2/3 questions to ask right now.">🌶️ Give me a spicy question</button>
       </div>
 
       <div id="tab-results" class="tabpane hidden">
@@ -173,6 +174,12 @@
           body: JSON.stringify({ enabled: $('recToggle').checked }),
         });
         updateRecLabel();
+      };
+
+      $('spicyBtn').onclick = () => {
+        if (!ws) return;
+        addChat('user', '🌶️ Give me a spicy question');
+        ws.send(JSON.stringify({ type: 'suggest' }));
       };
 
       $('askForm').onsubmit = (e) => {
@@ -260,6 +267,7 @@
             <p><span class="pill">${escapeHtml(m.insights.sentiment)}</span></p>
             <h3>Objections</h3>${ul(m.insights.objections)}
             <h3>Buying signals</h3>${ul(m.insights.buyingSignals)}
+            <h3>🤫 What wasn't said</h3>${ul(m.insights.unsaid)}
             <h3>Risks</h3>${ul(m.insights.risks)}
             <h3>Next steps</h3>${ul(m.insights.nextSteps)}</div>`;
         }

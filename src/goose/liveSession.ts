@@ -1,6 +1,6 @@
 import { createLogger } from '../util/logger';
 import type { TranscriptSegment } from '../types';
-import { streamGooseReply } from './llm';
+import { streamGooseReply, streamSpicySuggestions } from './llm';
 
 const log = createLogger('goose');
 const MAX_CONTEXT_SEGMENTS = 400;
@@ -40,6 +40,15 @@ export class GooseLiveSession {
     yield* streamGooseReply({
       transcriptContext: this.contextText(),
       question,
+      meetingTitle: this.meetingTitle,
+    });
+  }
+
+  /** Stream spicy tier-2/3 question suggestions grounded in the live call. */
+  async *suggest(): AsyncGenerator<string> {
+    log.info(`Goose spicy suggestions (${this.meetingId})`);
+    yield* streamSpicySuggestions({
+      transcriptContext: this.contextText(),
       meetingTitle: this.meetingTitle,
     });
   }

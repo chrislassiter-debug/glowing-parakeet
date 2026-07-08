@@ -39,6 +39,8 @@ export interface CallInsights {
   risks: string[];
   buyingSignals: string[];
   nextSteps: string[];
+  /** What was conspicuously NOT said: avoided topics, missing stakeholders, hedges. */
+  unsaid: string[];
   generatedAt: string;
 }
 

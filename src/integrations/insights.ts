@@ -1,11 +1,20 @@
 import { completeJSON } from '../goose/llm';
 import { mockInsights } from '../goose/mocks';
+import { GOOSE_LISTENING } from '../goose/philosophy';
 import type { CallInsights } from '../types';
 
 const SYSTEM = `You are a revenue-intelligence analyst (think Gong). Analyze the
 meeting transcript and extract deal insights. Be strictly grounded in what was
-said — do not invent objections, competitors, or commitments. Respond with ONLY
-valid JSON, no markdown.`;
+said — do not invent objections, competitors, or commitments.
+
+${GOOSE_LISTENING}
+
+For the "unsaid" field, apply that listening: report what was conspicuously
+absent or avoided in THIS transcript (unnamed decision makers, dodged money or
+timeline questions, hedges, questions a serious buyer never asked). Each item
+must point at a specific absence, not a generic checklist.
+
+Respond with ONLY valid JSON, no markdown.`;
 
 type RawInsights = Omit<CallInsights, 'generatedAt'>;
 
@@ -28,7 +37,8 @@ Return JSON with this exact shape:
   "competitors": string[],
   "risks": string[],
   "buyingSignals": string[],
-  "nextSteps": string[]
+  "nextSteps": string[],
+  "unsaid": string[]
 }`,
   });
 
@@ -39,6 +49,7 @@ Return JSON with this exact shape:
     risks: raw.risks ?? [],
     buyingSignals: raw.buyingSignals ?? [],
     nextSteps: raw.nextSteps ?? [],
+    unsaid: raw.unsaid ?? [],
     generatedAt: new Date().toISOString(),
   };
 }

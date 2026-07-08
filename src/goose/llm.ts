@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config/env';
 import { createLogger } from '../util/logger';
-import { GOOSE_PHILOSOPHY } from './philosophy';
+import { GOOSE_PHILOSOPHY, GOOSE_INFLUENCES, GOOSE_LISTENING } from './philosophy';
 
 const log = createLogger('llm');
 
@@ -23,11 +23,17 @@ general guidance. Never invent quotes or commitments that were not said.
 
 ${GOOSE_PHILOSOPHY}
 
+${GOOSE_INFLUENCES}
+
+${GOOSE_LISTENING}
+
 Apply it live: when the user asks how to respond or what to do next, anchor
 your advice to value the buyer has already voiced (identify), suggest words
 that connect it to their outcome (communicate), keep it usable in the next
 30 seconds of the call (timely), and flag when the moment calls for a
-discovery question instead of a pitch (effective).`;
+discovery question instead of a pitch (effective). When you spot something
+that was conspicuously NOT said, say so — and hand the rep the tier-2 or
+tier-3 question that goes at it.`;
 
 const NOTES_SYSTEM = `You are an expert meeting notetaker. Produce accurate,
 concise notes strictly grounded in the transcript. Do not invent action items
@@ -78,6 +84,48 @@ async function* fakeStream(text: string): AsyncGenerator<string> {
   for (const word of text.split(/(\s+)/)) {
     yield word;
     await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+/**
+ * Stream 2-3 spicy tier-2/3 questions the rep can ask RIGHT NOW, grounded in
+ * the live transcript — including what has conspicuously not been said.
+ */
+export async function* streamSpicySuggestions(args: {
+  transcriptContext: string;
+  meetingTitle: string;
+}): AsyncGenerator<string> {
+  if (!config.features.goose) {
+    const { mockSpicySuggestions } = await import('./mocks');
+    yield* fakeStream(mockSpicySuggestions(args.transcriptContext));
+    return;
+  }
+
+  const userContent = `Meeting: ${args.meetingTitle}
+
+Live transcript so far:
+"""
+${args.transcriptContext || '(no transcript captured yet)'}
+"""
+
+The rep wants help RIGHT NOW. Give:
+1. One line on what is conspicuously NOT being said in this call so far.
+2. Two or three spicy tier-2/3 questions the rep can ask in the next
+   30 seconds, each grounded in something this buyer said (or avoided).
+   Quote the buyer's own words where it sharpens the question.
+Keep it tight — the rep is reading this mid-call.`;
+
+  const stream = getClient().messages.stream({
+    model: config.anthropic.gooseModel,
+    max_tokens: 768,
+    system: cachedSystem(GOOSE_SYSTEM),
+    messages: [{ role: 'user', content: userContent }],
+  });
+
+  for await (const event of stream) {
+    if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+      yield event.delta.text;
+    }
   }
 }
 

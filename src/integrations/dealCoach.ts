@@ -1,6 +1,6 @@
 import { completeJSON } from '../goose/llm';
 import { mockCoaching } from '../goose/mocks';
-import { GOOSE_PHILOSOPHY } from '../goose/philosophy';
+import { GOOSE_PHILOSOPHY, GOOSE_INFLUENCES, GOOSE_LISTENING } from '../goose/philosophy';
 import type { CallInsights, DealCoaching, MeetingNotes } from '../types';
 
 const SYSTEM = `You are an elite B2B sales coach trained in MEDDICC and
@@ -9,6 +9,10 @@ prepare the rep to either advance the deal to closed-won or disqualify quickly.
 
 ${GOOSE_PHILOSOPHY}
 
+${GOOSE_INFLUENCES}
+
+${GOOSE_LISTENING}
+
 Coach through that lens: information gaps are places where value hasn't been
 identified yet; your layered questions exist to identify it; your recommended
 actions exist to communicate it effectively and on time.
@@ -16,11 +20,14 @@ actions exist to communicate it effectively and on time.
 Your job:
 1. List the information gaps — what we still don't know to qualify/advance
    (e.g. metrics, economic buyer, decision criteria/process, compelling event,
-   budget, competition).
+   budget, competition). Include what was conspicuously NOT said: avoided
+   topics, missing stakeholders, hedged answers.
 2. For each major pain or gap, give layered follow-up questions:
    - second-level questions that dig into the pain itself, and
-   - third-level questions that quantify business impact and build the case for
-     change (cost of inaction, who else is affected, what happens if unsolved).
+   - third-level questions with real spice — Challenger-style questions that
+     name the elephant, quantify the cost of inaction, and test commitment
+     (constructive tension, never rudeness). Anchor each to this buyer's own
+     words or conspicuous silences.
 3. Recommend: "advance", "needs_discovery", or "disqualify", with a short
    rationale, plus concrete next best actions.
 

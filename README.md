@@ -17,7 +17,13 @@ Goose keeps answering live, but nothing is stored.
    the call.
 3. **Live transcription → Goose** — Recall streams real-time transcript to our
    webhook; it feeds an in-memory context that powers the Goose live chat over
-   WebSocket.
+   WebSocket. Goose listens for what's said AND what's conspicuously *not*
+   said, and the 🌶️ button hands the rep spicy tier-2/3 questions to ask in
+   the next 30 seconds. Goose's voice is built on a core philosophy — *sales
+   is the ability to effectively and timely identify and communicate value* —
+   plus distilled teachings from Carnegie (*How to Win Friends and Influence
+   People*), Gitomer (*Little Red Book of Selling*), and *The Challenger Sale*
+   (see `src/goose/philosophy.ts`).
 4. **Recording toggle** — turn stored recording on/off at any time. Off =
    "live-only": bot stays, Goose works, nothing persisted.
 5. **Post-call pipeline** (runs when the call ends):

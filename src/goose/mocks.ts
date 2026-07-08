@@ -50,6 +50,12 @@ export function mockInsights(transcript: string): Omit<CallInsights, 'generatedA
       'Walk through SOC 2 controls with their security lead',
       'Confirm the decision committee and timeline',
     ],
+    unsaid: [
+      'The economic buyer (CRO) was referenced but never asked a question — her actual priorities are unknown',
+      'Nobody asked about contract terms or implementation cost, which a buyer close to a decision would',
+      'Budget range was never discussed — the pricing objection may be a proxy for no allocated budget',
+      'No compelling event was volunteered; the Q3 launch was framed as a reason to wait, not to move',
+    ],
   };
 }
 
@@ -159,6 +165,22 @@ The onboarding plan we sketched leaves your Q3 launch untouched; want to confirm
   }));
 
   return { group, individual };
+}
+
+export function mockSpicySuggestions(context: string): string {
+  const lastLine = context.split('\n').filter(Boolean).pop() ?? '';
+  const anchor = lastLine ? `Anchoring off the last thing said ("${lastLine.slice(0, 120)}"):\n\n` : '';
+  return `${anchor}What's NOT being said: nobody has named who signs, what it costs to do nothing, or a date. That silence is the deal risk.
+
+Spicy questions you can ask right now:
+
+1. (Tier 2 — dig at the pain) "You've described the hours this costs your team — what have those hours actually cost the business this quarter, in pipeline or in dollars?"
+
+2. (Tier 3 — name the elephant) "It sounds like everyone in this room is bought in, but the person who owns the budget isn't here. Is that the real risk to this moving?"
+
+3. (Tier 3 — test commitment) "If this call goes exactly how you hoped, what happens next on your side — and by when?"
+
+Ask one, then be quiet. The silence after a spicy question is where the real answer lives.`;
 }
 
 export function mockGooseReply(question: string, context: string): string {
