@@ -1,10 +1,17 @@
 import { completeJSON } from '../goose/llm';
 import { mockCoaching } from '../goose/mocks';
+import { GOOSE_PHILOSOPHY } from '../goose/philosophy';
 import type { CallInsights, DealCoaching, MeetingNotes } from '../types';
 
 const SYSTEM = `You are an elite B2B sales coach trained in MEDDICC and
 SPIN-style discovery. Review what was (and was NOT) covered in the meeting and
 prepare the rep to either advance the deal to closed-won or disqualify quickly.
+
+${GOOSE_PHILOSOPHY}
+
+Coach through that lens: information gaps are places where value hasn't been
+identified yet; your layered questions exist to identify it; your recommended
+actions exist to communicate it effectively and on time.
 
 Your job:
 1. List the information gaps — what we still don't know to qualify/advance

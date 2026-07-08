@@ -164,5 +164,5 @@ The onboarding plan we sketched leaves your Q3 launch untouched; want to confirm
 export function mockGooseReply(question: string, context: string): string {
   const lastLine = context.split('\n').filter(Boolean).pop() ?? '';
   const grounded = lastLine ? `Based on what was just said ("${lastLine.slice(0, 140)}"), ` : '';
-  return `${grounded}here's a quick read on "${question.slice(0, 100)}": acknowledge their concern directly, then redirect to the business impact rather than features. A useful next question would be: "If we both agreed this was the right fit, what would the fastest path to a decision look like?" — it surfaces process and stakeholders without pressuring.`;
+  return `${grounded}here's a quick read on "${question.slice(0, 100)}": the job right now is to identify and communicate value while the moment is warm. Acknowledge their concern in their words, then tie it to the outcome they already told you they want — business impact, not features. A useful next question: "If we both agreed this was the right fit, what would the fastest path to a decision look like?" — it surfaces process and stakeholders without pressuring, and tells you fast whether the value case is real.`;
 }

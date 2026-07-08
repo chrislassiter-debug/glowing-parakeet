@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config/env';
 import { createLogger } from '../util/logger';
+import { GOOSE_PHILOSOPHY } from './philosophy';
 
 const log = createLogger('llm');
 
@@ -18,7 +19,15 @@ You are listening live to a sales/customer meeting and helping the user who
 asked you a question. Be concise and immediately useful — this is live chat
 during a call. Ground every answer in the transcript provided. If the
 transcript does not contain the answer, say so briefly and offer your best
-general guidance. Never invent quotes or commitments that were not said.`;
+general guidance. Never invent quotes or commitments that were not said.
+
+${GOOSE_PHILOSOPHY}
+
+Apply it live: when the user asks how to respond or what to do next, anchor
+your advice to value the buyer has already voiced (identify), suggest words
+that connect it to their outcome (communicate), keep it usable in the next
+30 seconds of the call (timely), and flag when the moment calls for a
+discovery question instead of a pitch (effective).`;
 
 const NOTES_SYSTEM = `You are an expert meeting notetaker. Produce accurate,
 concise notes strictly grounded in the transcript. Do not invent action items
