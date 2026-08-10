@@ -13,11 +13,20 @@ this document says so. For why this codebase was chosen as the foundation, see
 - **LLM:** Anthropic SDK — streaming, prompt-cached system blocks; a fast
   model for Goose live chat (`GOOSE_MODEL`) and a stronger model for post-call
   work (`NOTES_MODEL`), both configurable (`src/config/env.ts`)
-- **Persistence:** **none** — an in-memory `Map` (`src/store/meetingStore.ts`).
-  There is no database. The store's own doc comment: *"Swap for a
-  database-backed implementation for production persistence."*
+- **Persistence:** Postgres via `pg` when `DATABASE_URL` is set
+  (`src/store/persistence.ts`): meetings in a `meetings` table (JSONB payload
+  + indexed `bot_id`/`calendar_event_id`), transcript segments append-only in
+  `transcript_segments`. The in-memory `Map` in `MeetingStore` remains the
+  synchronous read cache; every mutation is written through on an ordered
+  queue, and the cache rehydrates from Postgres on startup. Without
+  `DATABASE_URL` the store is in-memory only (demo mode, lost on restart).
+  Single-process assumption: scaling to multiple instances needs read-through
+  + cross-instance invalidation first.
 - **Deploy:** multi-stage `Dockerfile`; CI (`.github/workflows/ci.yml`) runs
-  `tsc --noEmit` and a build on every PR and push to main. **No test suite.**
+  `tsc --noEmit`, the unit tests (`tsx --test`), and a build on every PR and
+  push to main. Coverage today: the store (write-through, hydration, the
+  recording-off privacy gate) and Svix verification — the vendor clients and
+  pipeline are still untested.
 
 ## System flow
 
@@ -70,13 +79,13 @@ Recall webhooks ──► recallWebhooks ───────┤
 | Config | `src/config/env.ts` | All config from env vars; feature flags derive from key presence (`features.recall/calendar/goose`) |
 | Calendar | `src/calendar/{googleCalendar,calendarSync,meetingDetector}.ts` | Real `googleapis` OAuth (auth-URL + code exchange + refresh token), event listing, Zoom/Meet/Teams URL extraction, external-attendee detection |
 | Meeting bot | `src/recall/recallClient.ts`, `src/bot/botManager.ts` | Real Recall REST client: dispatch, start/stop media recording mid-call, leave, recording download URL. Status webhook drives the meeting state machine |
-| Store | `src/store/meetingStore.ts` | In-memory `Map` + EventEmitter. Single source of truth; lost on restart |
+| Store | `src/store/{meetingStore,persistence}.ts` | In-memory read cache + EventEmitter with write-through Postgres persistence (`DATABASE_URL`); hydrates on startup. In-memory only when no database is configured |
 | Live chat | `src/server/ws.ts`, `src/goose/*` | WebSocket rooms per meeting; streams Goose replies and 🌶️ suggestions |
 | Post-call | `src/integrations/postCall.ts` and the files it orchestrates | Fire-and-forget from `botManager` (`void runPostCallPipeline`); no queue, no retries |
 | Storage export | `src/integrations/storage/{index,shared,local,googleDrive,s3,dropbox,sharepoint}.ts` | Registry pattern; download once, fan out to each configured destination, best-effort per destination |
 | CRM | `src/integrations/crm.ts` | `CrmConnector` interface with three implementations: Salesforce (completed Task via REST, respects the 32k Description limit), HubSpot (Note engagement + contact association by email search), generic webhook |
 | HTTP API | `src/server/app.ts` | Meetings CRUD-ish, recording toggle, dispatch/leave/finalize, calendar sync trigger, Google OAuth setup flow, demo seed, transcript simulator |
-| Webhooks | `src/webhooks/recallWebhooks.ts` | Optional shared-secret header check; in-code note says production needs Svix signature verification |
+| Webhooks | `src/webhooks/{recallWebhooks,svix}.ts` | Svix signature verification over the raw body when `RECALL_WEBHOOK_SECRET` (whsec_…) is set — required in production. `RECALL_WEBHOOK_DEV_SECRET` is a plain shared-secret fallback marked LOCAL DEV ONLY; with neither set, webhooks are unauthenticated (demo mode, warned at startup) |
 | Demo | `src/demo/seed.ts`, `src/goose/mocks.ts`, `public/index.html`, `demo/standalone-demo.html` | Seeded discovery-call transcript + mock LLM make the whole loop run with zero credentials |
 
 ## What's real vs. mocked
@@ -104,7 +113,9 @@ Single-tenant, single-account, trusted-network. Concretely:
   credential — all process-wide env vars. No users, orgs, or per-tenant data
   separation of any kind.
 - **No authentication** on any HTTP endpoint or the WebSocket.
-- Webhook ingress is gated only by an optional shared secret.
+- Webhook ingress requires a valid Svix signature once
+  `RECALL_WEBHOOK_SECRET` is set; without it (demo mode) it is open, and the
+  `RECALL_WEBHOOK_DEV_SECRET` shared-secret path is local-dev only.
 - Salesforce uses a static short-lived access token (no refresh flow);
   HubSpot/Dropbox tokens are static long-lived secrets in env.
 
@@ -115,21 +126,20 @@ SaaS — it is the primary gap between what exists and the multi-tenant product.
 
 Each item traces to an in-code note or a verified absence:
 
-1. **Database.** Replace `MeetingStore`'s `Map` with Postgres behind the same
-   interface (the store's doc comment calls for exactly this), plus a
-   users/orgs/tenants model.
+1. **Multi-instance storage.** Postgres persistence exists (write-through
+   behind the original store interface), but the in-memory cache is the read
+   path, which assumes one process — add read-through + invalidation, plus a
+   users/orgs/tenants model, before scaling out.
 2. **AuthN/AuthZ.** Add authentication to the HTTP API and WebSocket; scope
    every read/write to a tenant.
 3. **Per-tenant credentials.** Move Google/Salesforce/HubSpot/Dropbox tokens
    out of env into a per-tenant OAuth store with refresh handling — this also
    fixes the expiring Salesforce token.
-4. **Webhook verification.** Implement Svix signature checks on
-   `/webhooks/recall` (the in-code comment flags this).
-5. **Job queue.** Move the post-call pipeline out of fire-and-forget
+4. **Job queue.** Move the post-call pipeline out of fire-and-forget
    in-process execution into a queue with retries.
-6. **Tests.** There are none. Start with the recording-toggle privacy gate,
-   meeting detection, and pipeline orchestration; add recorded-fixture tests
-   for the vendor clients.
-7. **Approval UI.** Drafts exist; a human review/approve surface does not.
-8. **Demo honesty.** `src/demo/seed.ts` includes a false SOC 2 Type II claim;
+5. **Broader tests.** The store and Svix verification are unit-tested;
+   meeting detection, pipeline orchestration, and the vendor clients
+   (recorded fixtures) are not.
+6. **Approval UI.** Drafts exist; a human review/approve surface does not.
+7. **Demo honesty.** `src/demo/seed.ts` includes a false SOC 2 Type II claim;
    fix before external demos.

@@ -4,10 +4,15 @@ import { createLogger } from './util/logger';
 import { createApp } from './server/app';
 import { attachWebSocketServer } from './server/ws';
 import { startCalendarSync } from './calendar/calendarSync';
+import { meetingStore } from './store/meetingStore';
+import { PostgresPersistence } from './store/persistence';
 
 const log = createLogger('main');
 
-function main(): void {
+async function main(): Promise<void> {
+  const persistence = config.database.url ? new PostgresPersistence(config.database.url) : null;
+  await meetingStore.init(persistence);
+
   const app = createApp();
   const server = http.createServer(app);
   attachWebSocketServer(server);
@@ -23,10 +28,19 @@ function main(): void {
 
   const shutdown = () => {
     log.info('shutting down');
-    server.close(() => process.exit(0));
+    server.close(() => {
+      // Let queued writes reach the database before the process exits.
+      void meetingStore
+        .flush()
+        .then(() => persistence?.close())
+        .finally(() => process.exit(0));
+    });
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
 
-main();
+main().catch((err) => {
+  log.error('failed to start', err);
+  process.exit(1);
+});

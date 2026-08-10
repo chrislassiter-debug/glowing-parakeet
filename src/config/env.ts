@@ -36,10 +36,21 @@ export const config = {
   port: num('PORT', 3000),
   publicBaseUrl: str('PUBLIC_BASE_URL', 'http://localhost:3000'),
 
+  database: {
+    // Postgres connection string. When set, meetings/transcripts are persisted
+    // and reloaded on startup; when empty, the store is in-memory (demo mode).
+    url: str('DATABASE_URL'),
+  },
+
   recall: {
     apiKey: recallApiKey,
     region: str('RECALL_REGION', 'us-west-2'),
+    // Svix signing secret (whsec_...) from the Recall dashboard. When set,
+    // webhook requests must carry a valid Svix signature.
     webhookSecret: str('RECALL_WEBHOOK_SECRET'),
+    // LOCAL DEV ONLY: plain shared-secret header fallback for curl-driven
+    // testing when no Svix secret is configured. Never set in production.
+    webhookDevSecret: str('RECALL_WEBHOOK_DEV_SECRET'),
     botDisplayName: str('BOT_DISPLAY_NAME', 'Goose Notetaker'),
   },
 

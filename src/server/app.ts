@@ -16,6 +16,11 @@ const log = createLogger('http');
 
 export function createApp(): Express {
   const app = express();
+
+  // Mounted before express.json(): Svix signatures verify the raw bytes, so
+  // the webhook route must receive the unparsed body.
+  app.use('/webhooks', recallWebhookRouter());
+
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/healthz', (_req, res) => {
@@ -102,9 +107,6 @@ export function createApp(): Express {
       return res.status(500).send(`OAuth error: ${(err as Error).message}`);
     }
   });
-
-  // ---- Recall webhooks ----
-  app.use('/webhooks', recallWebhookRouter());
 
   // ---- Demo ----
   // Create a pre-populated demo meeting with a realistic sales discovery

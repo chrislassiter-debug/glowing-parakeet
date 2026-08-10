@@ -108,22 +108,23 @@ and push to main.
 Pulled from reviewer notes in the code and verified by inspection — this is a
 single-tenant demo-grade deployment today, not a hosted multi-tenant SaaS:
 
-- **In-memory storage.** All meetings, transcripts, notes, and drafts live in
-  a `Map` and vanish on restart. The code says it itself: *"Swap for a
-  database-backed implementation for production persistence"*
-  (`src/store/meetingStore.ts`).
+- **Single-instance persistence.** Meetings and transcripts persist to
+  Postgres when `DATABASE_URL` is set (write-through with an in-memory read
+  cache, rehydrated on startup — `src/store/{meetingStore,persistence}.ts`).
+  Without it, storage is in-memory and lost on restart (demo mode). The
+  cache-as-source-of-truth design assumes **one process**; running multiple
+  instances against one database needs read-through + invalidation first.
 - **No authentication or tenancy.** Every HTTP endpoint and the WebSocket are
   unauthenticated; anyone who can reach the port can read transcripts and
   trigger pipelines. There is one Google account, one Recall key, one CRM
   token — all env vars, no users or orgs.
-- **Webhook verification is a placeholder.** Recall webhooks accept an
-  optional shared-secret header; per the in-code note, *"Production should
-  verify Recall's Svix signature headers instead"*
-  (`src/webhooks/recallWebhooks.ts`).
 - **Static CRM credentials.** `SALESFORCE_ACCESS_TOKEN` is a short-lived token
   with no refresh flow (it expires in hours); HubSpot and Dropbox tokens are
   similarly static (`src/config/env.ts`).
-- **No tests.** CI is typecheck + build only; there are zero test files.
+- **Thin test coverage.** Unit tests cover the store (write-through,
+  hydration, the recording-off privacy gate) and Svix verification, and run in
+  CI — but the vendor clients (Recall, Google, CRM, storage) and the pipeline
+  still have none.
 - **No job queue.** The post-call pipeline is fired in-process and
   fire-and-forget (`void runPostCallPipeline(...)` in `src/bot/botManager.ts`);
   a crash mid-pipeline loses the work, and there are no retries.
