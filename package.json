@@ -1,0 +1,29 @@
+{
+  "name": "goose-meeting-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gong-style meeting bot for Aiuto.live: auto-joins external calendar meetings, records + transcribes (AI notetaker), and powers the Goose live chat. Recording can be turned off while Goose stays in the call.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "@aws-sdk/client-s3": "^3.1055.0",
+    "@aws-sdk/lib-storage": "^3.1055.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.5",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
