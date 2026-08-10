@@ -38,6 +38,10 @@ teachings from Carnegie, Gitomer, and *The Challenger Sale*
 3. **Live transcription → Goose** — Recall streams the real-time transcript to
    our webhook; it feeds an in-memory rolling context that powers Goose over
    WebSocket (`src/webhooks/recallWebhooks.ts`, `src/goose/liveSession.ts`).
+   Goose also reads a **drop-in knowledge folder** (`GOOSE_KNOWLEDGE_DIR`,
+   default `./knowledge`): put account notes, call scripts, pricing, or
+   battlecards there and he grounds live answers in them alongside the
+   transcript, citing the file he used (`src/goose/knowledge.ts`).
 4. **Recording toggle** — stored recording on/off at any time. Off =
    "live-only": bot stays, Goose works, nothing persisted. Enforced in two
    places: Recall's stop-recording API and the transcript store's persistence

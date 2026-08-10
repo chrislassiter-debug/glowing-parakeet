@@ -7,6 +7,7 @@ import { googleCalendarClient } from '../calendar/googleCalendar';
 import { syncOnce } from '../calendar/calendarSync';
 import { setRecording, leaveCall, dispatchBot } from '../bot/botManager';
 import { gooseService } from '../goose/liveSession';
+import { knowledgeStatus } from '../goose/knowledge';
 import { recallWebhookRouter } from '../webhooks/recallWebhooks';
 import { runPostCallPipeline } from '../integrations/postCall';
 import { seedDemoMeeting } from '../demo/seed';
@@ -19,7 +20,13 @@ export function createApp(): Express {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/healthz', (_req, res) => {
-    res.json({ ok: true, features: config.features });
+    res.json({ ok: true, features: config.features, knowledge: knowledgeStatus() });
+  });
+
+  // Reference material Goose has loaded for the current calls (see the
+  // knowledge folder / GOOSE_KNOWLEDGE_DIR).
+  app.get('/api/knowledge', (_req, res) => {
+    res.json(knowledgeStatus());
   });
 
   // ---- Meetings ----
