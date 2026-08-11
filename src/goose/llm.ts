@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config/env';
 import { createLogger } from '../util/logger';
 import { GOOSE_PHILOSOPHY, GOOSE_INFLUENCES, GOOSE_LISTENING } from './philosophy';
+import { knowledgeSystemBlock } from './knowledge';
 
 const log = createLogger('llm');
 
@@ -45,6 +46,22 @@ function cachedSystem(text: string): Anthropic.MessageCreateParams['system'] {
   return [{ type: 'text', text, cache_control: { type: 'ephemeral' } }];
 }
 
+/**
+ * Goose's live-call system prompt: the persona, plus the operator's drop-in
+ * reference material when present. The two are separate cache blocks so the
+ * persona prefix stays cached even when the knowledge folder changes.
+ */
+function gooseSystem(): Anthropic.MessageCreateParams['system'] {
+  const blocks: Anthropic.TextBlockParam[] = [
+    { type: 'text', text: GOOSE_SYSTEM, cache_control: { type: 'ephemeral' } },
+  ];
+  const knowledge = knowledgeSystemBlock();
+  if (knowledge) {
+    blocks.push({ type: 'text', text: knowledge, cache_control: { type: 'ephemeral' } });
+  }
+  return blocks;
+}
+
 /** Stream a Goose live-chat reply token-by-token. */
 export async function* streamGooseReply(args: {
   transcriptContext: string;
@@ -69,7 +86,7 @@ Question from the user: ${args.question}`;
   const stream = getClient().messages.stream({
     model: config.anthropic.gooseModel,
     max_tokens: 1024,
-    system: cachedSystem(GOOSE_SYSTEM),
+    system: gooseSystem(),
     messages: [{ role: 'user', content: userContent }],
   });
 
@@ -118,7 +135,7 @@ Keep it tight — the rep is reading this mid-call.`;
   const stream = getClient().messages.stream({
     model: config.anthropic.gooseModel,
     max_tokens: 768,
-    system: cachedSystem(GOOSE_SYSTEM),
+    system: gooseSystem(),
     messages: [{ role: 'user', content: userContent }],
   });
 

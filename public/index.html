@@ -53,6 +53,7 @@
     <header>
       <h1>🪿 Goose Live Chat</h1>
       <span id="conn" class="badge">disconnected</span>
+      <span id="knowledge" class="badge" title="Reference files Goose is using from the knowledge folder" hidden></span>
       <label class="toggle">
         <input type="checkbox" id="recToggle" />
         <span id="recLabel">Recording</span>
@@ -311,7 +312,20 @@
         </div>`;
       }
 
+      // Show how many reference files Goose has loaded from the knowledge folder.
+      async function loadKnowledge() {
+        try {
+          const res = await fetch('/api/knowledge');
+          const k = await res.json();
+          const badge = $('knowledge');
+          if (!k.loaded || !k.fileCount) { badge.hidden = true; return; }
+          badge.hidden = false;
+          badge.textContent = `📎 ${k.fileCount} reference file${k.fileCount === 1 ? '' : 's'}${k.truncated ? ' (truncated)' : ''}`;
+        } catch { /* status is best-effort */ }
+      }
+
       loadMeetings();
+      loadKnowledge();
     </script>
   </body>
 </html>

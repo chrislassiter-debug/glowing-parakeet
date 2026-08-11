@@ -57,6 +57,14 @@ export const config = {
     notesModel: str('NOTES_MODEL', 'claude-opus-4-7'),
   },
 
+  // Drop-in reference material Goose uses to ground live answers in account
+  // context (notes, scripts, pricing/policy, battlecards, playbooks). Text
+  // files placed in this folder are loaded into Goose's system prompt.
+  knowledge: {
+    dir: str('GOOSE_KNOWLEDGE_DIR', './knowledge'),
+    enabled: bool('GOOSE_KNOWLEDGE_ENABLED', true),
+  },
+
   scheduling: {
     syncIntervalSeconds: num('CALENDAR_SYNC_INTERVAL_SECONDS', 300),
     joinLeadMinutes: num('BOT_JOIN_LEAD_MINUTES', 2),

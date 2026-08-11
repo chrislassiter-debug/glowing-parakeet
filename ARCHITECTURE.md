@@ -57,7 +57,7 @@ Recall webhooks ──► recallWebhooks ───────┤
 
 | Agent | Where it lives | Reality check |
 | --- | --- | --- |
-| **Goose** | `src/goose/liveSession.ts` (rolling context), `src/goose/llm.ts` (streaming + prompt caching), `src/goose/philosophy.ts` (voice), `src/server/ws.ts` (transport) | Built and runnable |
+| **Goose** | `src/goose/liveSession.ts` (rolling context), `src/goose/llm.ts` (streaming + prompt caching), `src/goose/philosophy.ts` (voice), `src/goose/knowledge.ts` (account reference), `src/server/ws.ts` (transport) | Built and runnable |
 | **Coaching** | `src/integrations/insights.ts` (sentiment, objections, competitors, risks, buying signals, "unsaid"), `src/integrations/dealCoach.ts` (gaps, layered questions, recommendation) | Built; post-call only |
 | **Outreach** | `src/integrations/followupEmails.ts` (group + persona-tailored drafts), `src/integrations/gmailDrafts.ts` (drafts in the synced Gmail account) | Post-call follow-ups only. Human-in-the-loop by construction: drafts are stored or created as Gmail drafts; **no send path exists** |
 | **Pre-Call** | — | **Not built.** No briefing code exists |
@@ -72,6 +72,7 @@ Recall webhooks ──► recallWebhooks ───────┤
 | Meeting bot | `src/recall/recallClient.ts`, `src/bot/botManager.ts` | Real Recall REST client: dispatch, start/stop media recording mid-call, leave, recording download URL. Status webhook drives the meeting state machine |
 | Store | `src/store/meetingStore.ts` | In-memory `Map` + EventEmitter. Single source of truth; lost on restart |
 | Live chat | `src/server/ws.ts`, `src/goose/*` | WebSocket rooms per meeting; streams Goose replies and 🌶️ suggestions |
+| Knowledge | `src/goose/knowledge.ts` | Drop-in reference folder (`GOOSE_KNOWLEDGE_DIR`, default `./knowledge`). Text files are loaded, size-capped, mtime-cached, and appended to Goose's system prompt as a second cached block so he grounds answers in account context beyond the transcript. Binaries skipped; disabled via `GOOSE_KNOWLEDGE_ENABLED=false`. Status at `GET /healthz` and `GET /api/knowledge` |
 | Post-call | `src/integrations/postCall.ts` and the files it orchestrates | Fire-and-forget from `botManager` (`void runPostCallPipeline`); no queue, no retries |
 | Storage export | `src/integrations/storage/{index,shared,local,googleDrive,s3,dropbox,sharepoint}.ts` | Registry pattern; download once, fan out to each configured destination, best-effort per destination |
 | CRM | `src/integrations/crm.ts` | `CrmConnector` interface with three implementations: Salesforce (completed Task via REST, respects the 32k Description limit), HubSpot (Note engagement + contact association by email search), generic webhook |
